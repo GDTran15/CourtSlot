@@ -18,6 +18,7 @@
 .auth-card button { width: 100%; min-height: 46px; padding: 12px 16px; border: 1px solid transparent; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 650; cursor: pointer; }
 .auth-submit { color: white; background: #214f3e; }
 .auth-submit:hover { background: #346c53; }
+.auth-card button:disabled { opacity: .65; cursor: wait; }
 .auth-card .auth-google { display: flex; align-items: center; justify-content: center; gap: 10px; background: white; color: #183e33; border-color: #d6dfd2; }
 .auth-card .auth-google:hover { background: #f3f6ed; }
 .auth-card input:focus-visible, .auth-card button:focus-visible { outline: 3px solid #79964d; outline-offset: 3px; }
