@@ -29,3 +29,11 @@ spring:
             authorization-uri: https://accounts.google.com/o/oauth2/v2/auth
             token-uri: https://oauth2.googleapis.com/token
             user-info-uri: https://openidconnect.googleapis.com/v1/userinfo
+app:
+  jwt:
+    access:
+      key: ${JWT_ACCESS_SECRET}
+      exp: 900000       # 15 minutes
+    refresh:
+      key: ${JWT_REFRESH_SECRET}
+      exp: 604800000    # 7 days

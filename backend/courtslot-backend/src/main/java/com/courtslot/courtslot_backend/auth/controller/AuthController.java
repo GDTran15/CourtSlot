@@ -1,8 +1,10 @@
 package com.courtslot.courtslot_backend.auth.controller;
 
 
+import com.courtslot.courtslot_backend.auth.dto.LoginResponse;
 import com.courtslot.courtslot_backend.auth.dto.UserRequest;
 import com.courtslot.courtslot_backend.auth.service.AuthService;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -21,6 +23,14 @@ public class AuthController {
         authService.signUp(request);
         return ResponseEntity.noContent().build();
     }
+
+
+    @PostMapping("/sign-in")
+    public ResponseEntity<LoginResponse> signIn(@RequestBody @Valid UserRequest request, HttpServletResponse httpServletResponse){
+        return ResponseEntity.ok(authService.signIn(request,httpServletResponse));
+    }
+
+
 
 
 

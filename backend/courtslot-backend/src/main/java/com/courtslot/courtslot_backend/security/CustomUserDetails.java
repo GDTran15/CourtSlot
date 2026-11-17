@@ -9,6 +9,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.UUID;
 
 @RequiredArgsConstructor
 public class CustomUserDetails implements UserDetails {
@@ -20,14 +21,18 @@ public class CustomUserDetails implements UserDetails {
         return List.of(new SimpleGrantedAuthority("ROLE_" +appUser.getRole().name()));
     }
 
+    public UUID getId(){
+        return appUser.getId();
+    }
+
     @Override
     public @Nullable String getPassword() {
-        return "";
+        return appUser.getPasswordHash();
     }
 
     @Override
     public String getUsername() {
-        return "";
+        return appUser.getEmail();
     }
 
     @Override
