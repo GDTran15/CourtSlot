@@ -9,7 +9,7 @@ public record  UserRequest(
         @Email(message = "Email invalid")
         String email,
         @NotBlank(message = "Please enter your password")
-        @Min( value = 6 , message = "Password cannot be less than 6 words")
+        @Size( min = 6 , message = "Password cannot be less than 6 words")
         String password
 
 ) {
