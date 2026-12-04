@@ -1,5 +1,6 @@
 package com.courtslot.courtslot_backend.user.model;
 
+import com.courtslot.courtslot_backend.facility.model.Facility;
 import com.courtslot.courtslot_backend.token.model.RefreshToken;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -39,4 +40,7 @@ public class AppUser {
 
     @OneToMany(mappedBy = "appUser")
     private List<RefreshToken> refreshTokenList;
+
+    @OneToMany(mappedBy = "owner")
+    private List<Facility> facilities;
 }
