@@ -18,7 +18,8 @@ import java.net.URI;
 import java.util.List;
 import java.util.UUID;
 
-@RestController("/api/v1/facility")
+@RestController()
+@RequestMapping("/api/v1/facility")
 @RequiredArgsConstructor
 public class FacilityController {
 
