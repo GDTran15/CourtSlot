@@ -7,6 +7,8 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.Instant;
 import java.util.List;
@@ -33,9 +35,11 @@ public class AppUser {
     private String passwordHash;
 
     @Column(nullable = false)
+    @CreationTimestamp
     private Instant createdAt;
 
     @Column(nullable = false)
+    @UpdateTimestamp
     private Instant updatedAt;
 
     @OneToMany(mappedBy = "appUser")

@@ -46,3 +46,9 @@ app:
     refresh:
       key: ${JWT_REFRESH_SECRET}
       exp: 604800000    # 7 days
+
+  bootstrap:
+    admin:
+      enabled: ${ADMIN_BOOTSTRAP_ENABLED:false}
+      email: ${ADMIN_EMAIL:}
+      password: ${ADMIN_PASSWORD:}

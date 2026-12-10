@@ -18,7 +18,7 @@ public class CustomUserDetailsService  implements UserDetailsService {
     @Override
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
         AppUser appUser = appUserRepository.findByEmail(email)
-                .orElseThrow(() -> new ResourceNotFoundException(email + " not found"));
+                .orElseThrow(() -> new UsernameNotFoundException(email + " not found"));
 
         return new CustomUserDetails(appUser);
     }

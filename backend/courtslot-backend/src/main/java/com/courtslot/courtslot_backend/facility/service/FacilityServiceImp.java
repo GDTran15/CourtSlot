@@ -24,7 +24,7 @@ public class FacilityServiceImp implements FacilityService{
     private final AppUserRepository appUserRepository;
 
     @Override
-    @PreAuthorize(value = "ROLE_OWNER")
+    @PreAuthorize("hasRole('OWNER')")
     public UUID createFacility(FacilityRequest request, UUID ownerId) {
         if (facilityRepository.existsByNameAndAddress(request.name(),request.address())){
             throw new ResourceAlreadyExistedException(request.name() + " facility name has existed at address " + request.address());

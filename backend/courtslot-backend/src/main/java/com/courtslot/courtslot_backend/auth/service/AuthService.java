@@ -11,4 +11,8 @@ public interface AuthService {
 
 
     LoginResponse signIn(UserRequest request, HttpServletResponse response);
+
+    LoginResponse refresh(String refreshToken, HttpServletResponse response);
+
+    void logout(String refreshToken, HttpServletResponse response);
 }
