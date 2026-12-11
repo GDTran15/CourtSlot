@@ -14,7 +14,7 @@ npm run dev
 1. `src/main.tsx` bọc ứng dụng bằng `BrowserRouter` để React Router quản lý URL và lịch sử điều hướng.
 2. `src/App.tsx` khai báo `Routes` và `Route`: `/` → `HomePage`, `/login` → `LoginPage`, `/signup` → `SignUpPage`. URL khác hiển thị thông báo không tìm thấy trang.
 3. Dùng `<Link to="/login">Login</Link>` để chuyển trang mà không tải lại toàn bộ ứng dụng. Dùng `<a href="#pickleball">` để nhảy đến một phần trong Home.
-4. `LoginPage` và `SignUpPage` dùng chung `components/auth/AuthCard.tsx`, với mode signin hoặc signup. Sign up gọi API đăng ký; Sign in và Google hiện chỉ thông báo chưa kết nối xác thực.
+4. `LoginPage` và `SignUpPage` dùng chung `components/auth/AuthCard.tsx`, với mode signin hoặc signup. Sign up và Sign in đã kết nối backend. Google chưa được kết nối.
 
 Thêm trang mới: tạo component trong `src/pages`, import vào `App.tsx`, rồi thêm `<Route path="/duong-dan" element={<TenPage />} />` bên trong `Routes`.
 
@@ -40,7 +40,7 @@ src/
       JoinSection.tsx          # Lời mời tạo tài khoản
 ```
 
-Sign up đã kết nối API đăng ký. Chưa có đăng nhập hoặc chức năng đặt sân. Header/footer chỉ được ghép vào Home. Hai trang tài khoản dùng giao diện AuthCard riêng, có liên kết về Home và chuyển giữa hai form.
+Sign up và đăng nhập đã kết nối API. Owner đăng nhập được chuyển đến `/owner`; customer về trang chủ public. Chưa có chức năng đặt sân. Hai trang tài khoản dùng giao diện AuthCard riêng.
 
 ## Registration API setup
 
@@ -65,5 +65,21 @@ Kiểm tra trên trình duyệt: mở `/`, nhấn Login → `/login`, Back → H
 Khi deploy dùng BrowserRouter, cấu hình hosting trả về `index.html` cho URL frontend như `/login` và `/signup` để truy cập trực tiếp hoặc tải lại trang hoạt động.
 
 Tài liệu: https://reactrouter.com/start/declarative/installation
+
+## Owner workspace
+
+Sign in with an existing backend account that has `ROLE_OWNER`. Registration creates a customer account; the frontend does not assign owner permissions.
+
+- `/owner`: owner overview, navigation, and recently added facilities.
+- `/owner/facilities`: paginated shared directory and a create-facility dialog.
+- Creation sends name, address, area, and timezone to `POST /api/v1/facility`; validation and duplicate errors preserve the form entries.
+
+The directory uses `GET /api/v1/facility` and includes facilities from all owners. The backend has no owner-filtered list, edit, or delete endpoint, so those features are not offered.
+
+Authentication uses the existing sign-in, refresh, me, and logout endpoints. Access tokens remain in memory. Refresh uses the HttpOnly cookie; protected requests retry once after a 401 and never retry a 403. An account change during refresh requires signing in again before a pending operation can proceed. Backend authorization remains authoritative.
+
+The backend refresh cookie is Secure: use HTTPS for deployment and a browser-supported localhost setup for development. Production hosting must forward `/api` to Spring and serve `index.html` for frontend routes including `/owner/facilities`.
+
+Run `npm run test:e2e` for desktop/mobile Playwright checks using Microsoft Edge. These tests mock the existing backend contracts; they do not verify a running database or real cookie delivery. `npm test` covers the API/session helpers, including refresh concurrency and logout races.
 
 

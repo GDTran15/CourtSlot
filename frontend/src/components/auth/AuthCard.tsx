@@ -1,7 +1,9 @@
 ﻿import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, Navigate, useNavigate } from 'react-router'
 import type { FormEvent } from 'react'
 import { register } from '../../api/register'
+import { auth } from '../../api/auth'
+import { useSession } from './useSession'
 import './AuthCard.css'
 
 type AuthCardProps = { mode: 'signin' | 'signup' }
@@ -10,32 +12,37 @@ export default function AuthCard({ mode }: AuthCardProps) {
   const [notice, setNotice] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const isSignUp = mode === 'signup'
+  const session = useSession()
+  const navigate = useNavigate()
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (isSubmitting) return
-    if (!isSignUp) {
-      setNotice('Email authentication is not connected yet.')
-      return
-    }
-
     const form = event.currentTarget
     const data = new FormData(form)
     setNotice('')
     setIsSubmitting(true)
     try {
-      await register({
+      const credentials = {
         email: String(data.get('email')).trim(),
         password: String(data.get('password')),
-      })
-      form.reset()
-      setNotice('Account created successfully. Your account is ready for sign-in.')
+      }
+      if (isSignUp) {
+        await register(credentials)
+        form.reset()
+        setNotice('Account created successfully. Your account is ready for sign-in.')
+      } else {
+        const user = await auth.login(credentials)
+        navigate(user?.isOwner ? '/owner' : '/', { replace: true })
+      }
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Unable to create your account. Please try again.')
     } finally {
       setIsSubmitting(false)
     }
   }
+
+  if (session.user) return <Navigate to={session.user.isOwner ? '/owner' : '/'} replace />
 
   return (
     <main className="auth-page">
@@ -51,7 +58,7 @@ export default function AuthCard({ mode }: AuthCardProps) {
             <span className="auth-sr-only">Password</span>
             <input type="password" name="password" placeholder="Password" autoComplete={isSignUp ? 'new-password' : 'current-password'} minLength={isSignUp ? 6 : undefined} disabled={isSubmitting} required />
           </label>
-          <button className="auth-submit" type="submit" disabled={isSubmitting}>{isSubmitting ? 'Creating account…' : isSignUp ? 'Create Account' : 'Sign In'}</button>
+          <button className="auth-submit" type="submit" disabled={isSubmitting}>{isSubmitting ? (isSignUp ? 'Creating account…' : 'Signing in…') : isSignUp ? 'Create Account' : 'Sign In'}</button>
         </form>
         <div className="auth-divider"><span>or</span></div>
         <button className="auth-google" type="button" disabled={isSubmitting} onClick={() => setNotice('Google sign-in is not connected yet.')}>
@@ -63,7 +70,7 @@ export default function AuthCard({ mode }: AuthCardProps) {
           </svg>
           Continue with Google
         </button>
-        {notice && <p className="auth-notice" role="status">{notice}</p>}
+        {(notice || session.error) && <p className="auth-notice" role="status">{notice || session.error}</p>}
       </section>
       <p className="auth-switch">
         {isSignUp ? 'Already have an account? ' : 'New to CourtSlot? '}

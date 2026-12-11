@@ -3,6 +3,7 @@ package com.courtslot.courtslot_backend.facility.controller;
 import com.courtslot.courtslot_backend.facility.dto.FacilityRequest;
 import com.courtslot.courtslot_backend.facility.dto.FacilityResponse;
 import com.courtslot.courtslot_backend.facility.service.FacilityService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -26,7 +27,7 @@ public class FacilityController {
     private final FacilityService facilityService;
 
     @PostMapping()
-    public ResponseEntity<Void> createFacility(@RequestBody FacilityRequest request, @AuthenticationPrincipal Jwt jwt){
+    public ResponseEntity<Void> createFacility(@Valid @RequestBody FacilityRequest request, @AuthenticationPrincipal Jwt jwt){
         UUID ownerId = UUID.fromString(jwt.getClaimAsString("user_id"));
         UUID id = facilityService.createFacility(request,ownerId);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}").buildAndExpand(id).toUri();

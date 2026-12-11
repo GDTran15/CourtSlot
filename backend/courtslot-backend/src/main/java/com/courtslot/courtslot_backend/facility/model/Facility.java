@@ -16,7 +16,8 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 @Entity
-@Table(name = "facilities")
+@Table(name = "facilities", uniqueConstraints = @UniqueConstraint(
+        name = "uq_facilities_name_address", columnNames = {"name", "address"}))
 public class Facility {
 
     @Id

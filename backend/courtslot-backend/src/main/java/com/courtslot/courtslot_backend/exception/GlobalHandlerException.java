@@ -3,6 +3,8 @@ package com.courtslot.courtslot_backend.exception;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -10,6 +12,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Locale;
 
 @RestControllerAdvice
 public class GlobalHandlerException {
@@ -35,10 +38,27 @@ public class GlobalHandlerException {
 
     @ExceptionHandler(BadCredentialsException.class)
     public ResponseEntity<ProblemDetail> handleBadCredentials(BadCredentialsException ex){
-        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "Invalid email or password");
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, ex.getMessage());
         problemDetail.setTitle("Authentication failed");
 
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(problemDetail);
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ProblemDetail> handleDataIntegrityViolation(DataIntegrityViolationException ex) {
+        for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+            if (cause instanceof ConstraintViolationException violation
+                    && "23505".equals(violation.getSQLState())) {
+                String constraint = violation.getConstraintName();
+                // PostgreSQL reports the constraint name; H2 reports its generated backing index.
+                if (constraint != null && (constraint.equalsIgnoreCase("uq_facilities_name_address")
+                        || constraint.toLowerCase(Locale.ROOT).contains(".uq_facilities_name_address_index_"))) {
+                    return handleResourceAlreadyExistedException(new ResourceAlreadyExistedException(
+                            "A facility with this name and address already exists"));
+                }
+            }
+        }
+        throw ex;
     }
 
 }

@@ -3,6 +3,9 @@
 .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 24px; font-weight: 800; letter-spacing: -1px; }
 .brand-mark { background: #214f3e; color: #d8ed9a; padding: 0 9px; border-radius: 7px; font-size: 26px; }
 .main-nav, .auth-nav { display: flex; align-items: center; gap: 30px; font-size: 14px; font-weight: 600; }
+.site-signout { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; white-space: nowrap; }
+.site-signout:focus-visible { outline: 3px solid #af6a19; outline-offset: 5px; }
+.site-signout:disabled { opacity: .6; cursor: wait; }
 .main-nav a:hover, .auth-nav > a:not(.button):hover, .text-link:hover { text-decoration: underline; text-underline-offset: 5px; }
 .skip-link { position: absolute; left: 16px; top: -100px; background: white; padding: 12px; z-index: 5; }
 .skip-link:focus { top: 10px; }
