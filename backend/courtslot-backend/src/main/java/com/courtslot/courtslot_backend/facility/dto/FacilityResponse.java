@@ -8,6 +8,8 @@ public record FacilityResponse(
         String name,
         String address,
         String area,
-        Instant createdAt
+        Instant createdAt,
+        String timezone,
+        boolean canEdit
 ) {
 }

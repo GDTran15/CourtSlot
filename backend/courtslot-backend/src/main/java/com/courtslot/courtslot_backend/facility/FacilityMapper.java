@@ -4,6 +4,7 @@ import com.courtslot.courtslot_backend.facility.dto.FacilityRequest;
 import com.courtslot.courtslot_backend.facility.dto.FacilityResponse;
 import com.courtslot.courtslot_backend.facility.model.Facility;
 import org.springframework.stereotype.Service;
+import java.util.UUID;
 
 @Service
 public class FacilityMapper {
@@ -17,13 +18,15 @@ public class FacilityMapper {
                        .build();
     }
 
-    public FacilityResponse toFacilityResponse(Facility facility){
+    public FacilityResponse toFacilityResponse(Facility facility, UUID viewerId){
         return new FacilityResponse(
                 facility.getId(),
                 facility.getName(),
                 facility.getAddress(),
                 facility.getArea(),
-                facility.getCreatedAt());
+                facility.getCreatedAt(),
+                facility.getTimezone(),
+                viewerId != null && viewerId.equals(facility.getOwner().getId()));
     }
 
 }

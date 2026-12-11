@@ -12,6 +12,11 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
+import com.courtslot.courtslot_backend.facility.dto.FacilityUpdateRequest;
 
 import java.util.UUID;
 
@@ -37,8 +42,27 @@ public class FacilityServiceImp implements FacilityService{
     }
 
     @Override
-    public Page<FacilityResponse> getFacilities(Pageable pageable) {
-        return facilityRepository.findAll(pageable).map(facilityMapper::toFacilityResponse);
+    @Transactional(readOnly = true)
+    public Page<FacilityResponse> getFacilities(Pageable pageable, UUID viewerId) {
+        return facilityRepository.findAll(pageable).map(facility -> facilityMapper.toFacilityResponse(facility, viewerId));
+    }
+
+    @Override
+    @Transactional
+    @PreAuthorize("hasRole('OWNER')")
+    public FacilityResponse updateFacility(UUID id, FacilityUpdateRequest request, UUID ownerId) {
+        Facility facility = facilityRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Facility not found"));
+        if (!facility.getOwner().getId().equals(ownerId)) {
+            throw new AccessDeniedException("Only the facility owner can update this facility");
+        }
+        if (request.getName() != null) facility.setName(request.getName());
+        if (request.getAddress() != null) facility.setAddress(request.getAddress());
+        if (request.getArea() != null) facility.setArea(request.getArea());
+        if (request.getTimezone() != null) facility.setTimezone(request.getTimezone());
+        // Flush inside the transaction so duplicate errors roll back the entire patch.
+        facilityRepository.flush();
+        return facilityMapper.toFacilityResponse(facility, ownerId);
     }
 
 
