@@ -39,6 +39,7 @@ public class SecurityConfig {
                         auth.requestMatchers("/api/v1/auth/me").authenticated()
                             .requestMatchers("/api/v1/auth/**").permitAll()
                             .requestMatchers("/private").authenticated()
+                                .requestMatchers(HttpMethod.GET,"/api/v1/facility/{id}").permitAll()
                                 .requestMatchers(HttpMethod.GET,"/api/v1/facility").permitAll()
                                 .requestMatchers("/api/v1/facility/**").authenticated()
                         .anyRequest().permitAll())

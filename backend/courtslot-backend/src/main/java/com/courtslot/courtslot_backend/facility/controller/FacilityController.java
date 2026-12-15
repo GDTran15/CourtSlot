@@ -3,6 +3,7 @@ package com.courtslot.courtslot_backend.facility.controller;
 import com.courtslot.courtslot_backend.facility.dto.FacilityRequest;
 import com.courtslot.courtslot_backend.facility.dto.FacilityResponse;
 import com.courtslot.courtslot_backend.facility.dto.FacilityUpdateRequest;
+import com.courtslot.courtslot_backend.facility.model.Facility;
 import com.courtslot.courtslot_backend.facility.service.FacilityService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -28,16 +29,16 @@ public class FacilityController {
     private final FacilityService facilityService;
 
     @PostMapping()
-    public ResponseEntity<Void> createFacility(@Valid @RequestBody FacilityRequest request, @AuthenticationPrincipal Jwt jwt){
+    public ResponseEntity<Void> createFacility(@Valid @RequestBody FacilityRequest request, @AuthenticationPrincipal Jwt jwt) {
         UUID ownerId = UUID.fromString(jwt.getClaimAsString("user_id"));
-        UUID id = facilityService.createFacility(request,ownerId);
+        UUID id = facilityService.createFacility(request, ownerId);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}").buildAndExpand(id).toUri();
         return ResponseEntity.created(location).build();
     }
 
     @GetMapping()
-    public PagedModel<FacilityResponse> getFacilityList(@PageableDefault(size = 20,sort = {"createdAt", "id"}, direction = Sort.Direction.DESC)
-                                                              Pageable pageable, @AuthenticationPrincipal Jwt jwt){
+    public PagedModel<FacilityResponse> getFacilityList(@PageableDefault(size = 20, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC)
+                                                        Pageable pageable, @AuthenticationPrincipal Jwt jwt) {
         List<String> roles = jwt == null ? List.of() : jwt.getClaimAsStringList("roles");
         UUID viewerId = roles != null && roles.contains("ROLE_OWNER")
                 ? UUID.fromString(jwt.getClaimAsString("user_id")) : null;
@@ -45,8 +46,14 @@ public class FacilityController {
     }
 
     @PatchMapping("/{id}")
-    public FacilityResponse updateFacility(@PathVariable UUID id, @Valid @RequestBody FacilityUpdateRequest request,
-                                           @AuthenticationPrincipal Jwt jwt) {
-        return facilityService.updateFacility(id, request, UUID.fromString(jwt.getClaimAsString("user_id")));
+    public ResponseEntity<FacilityResponse> updateFacility(@PathVariable UUID id, @Valid @RequestBody FacilityUpdateRequest request,
+                                                           @AuthenticationPrincipal Jwt jwt) {
+        return ResponseEntity.ok(facilityService.updateFacility(id, request, UUID.fromString(jwt.getClaimAsString("user_id"))));
     }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<FacilityResponse> publicViewFacilityDetails(@PathVariable UUID id) {
+        return ResponseEntity.ok(facilityService.getFacility(id));
+    }
+
 }

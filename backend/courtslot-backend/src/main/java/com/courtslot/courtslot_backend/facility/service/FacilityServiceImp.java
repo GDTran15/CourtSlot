@@ -1,7 +1,10 @@
 package com.courtslot.courtslot_backend.facility.service;
 
+import com.courtslot.courtslot_backend.exception.FacilityInactiveException;
 import com.courtslot.courtslot_backend.exception.ResourceAlreadyExistedException;
+import com.courtslot.courtslot_backend.exception.ResourceNotFoundException;
 import com.courtslot.courtslot_backend.facility.FacilityMapper;
+import com.courtslot.courtslot_backend.facility.FacilityStatus;
 import com.courtslot.courtslot_backend.facility.dto.FacilityRequest;
 import com.courtslot.courtslot_backend.facility.dto.FacilityResponse;
 import com.courtslot.courtslot_backend.facility.model.Facility;
@@ -63,6 +66,19 @@ public class FacilityServiceImp implements FacilityService{
         // Flush inside the transaction so duplicate errors roll back the entire patch.
         facilityRepository.flush();
         return facilityMapper.toFacilityResponse(facility, ownerId);
+    }
+
+    @Override
+    public FacilityResponse getFacility(UUID id) {
+
+        Facility facility = facilityRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Facility not existed"));
+
+        if (facility.getStatus() == FacilityStatus.INACTIVE){
+            throw new FacilityInactiveException(facility.getName() + " facility in active");
+        }
+
+        return facilityMapper.toFacilityResponse(facility,null);
     }
 
 
