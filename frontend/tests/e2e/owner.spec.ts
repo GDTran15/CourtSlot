@@ -2,9 +2,11 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
 async function backend(page: Page, role = 'OWNER') {
-  const state = { signedIn: false, failList: false, denyUpdate: false, patches: [] as unknown[], requests: [] as string[] }
+  const state = { signedIn: false, failList: false, emptyList: false, denyUpdate: false,
+    missingUpdate: false, history: false, readOnlyId: '', patches: [] as unknown[], requests: [] as string[],
+    statusError: 0, statusChanges: [] as { id: string; status: string }[] }
   const token = `header.${Buffer.from(JSON.stringify({ sub: 'owner@example.com', roles: [`ROLE_${role}`], user_id: 'owner-id', exp: 4102444800 })).toString('base64url')}.signature`
-  const venues = Array.from({ length: 9 }, (_, index) => ({ id: `venue-${index}`, name: ['Harbour Sports Centre', 'Riverside Pickleball Club', 'The Green Courts'][index % 3] + (index > 2 ? ` ${index + 1}` : ''), address: `${index + 1} Harbour Road`, area: ['Sydney', 'Parramatta', 'Surry Hills'][index % 3], createdAt: '2026-12-01T00:00:00Z', timezone: 'Australia/Sydney', canEdit: index === 0 }))
+  const venues = Array.from({ length: 9 }, (_, index) => ({ id: `venue-${index}`, name: ['Harbour Sports Centre', 'Riverside Pickleball Club', 'The Green Courts'][index % 3] + (index > 2 ? ` ${index + 1}` : ''), address: `${index + 1} Harbour Road`, area: ['Sydney', 'Parramatta', 'Surry Hills'][index % 3], createdAt: '2026-12-01T00:00:00Z', timezone: 'Australia/Sydney', canEdit: true, status: index === 1 ? 'INACTIVE' : 'ACTIVE' }))
   await page.route('**/api/v1/**', async route => {
     const request = route.request()
     const url = new URL(request.url())
@@ -13,29 +15,46 @@ async function backend(page: Page, role = 'OWNER') {
     if (url.pathname.endsWith('/refresh')) return route.fulfill(state.signedIn ? { json: { token } } : { status: 401 })
     if (url.pathname.endsWith('/me')) return route.fulfill({ json: { email: 'owner@example.com', createdAt: '2026-12-01T00:00:00Z' } })
     if (url.pathname.endsWith('/logout')) { state.signedIn = false; return route.fulfill({ status: 204 }) }
+    if (request.method() === 'PATCH' && url.pathname.endsWith('/status')) {
+      expect(request.headers().authorization).toBe('Bearer ' + token)
+      const venue = venues.find(item => url.pathname === `/api/v1/facility/${item.id}/status`)
+      if (!venue) return route.fulfill({ status: 404 })
+      const input = request.postDataJSON()
+      expect(Object.keys(input)).toEqual(['status'])
+      state.statusChanges.push({ id: venue.id, status: input.status })
+      if (state.statusError) return route.fulfill({ status: state.statusError })
+      if (venue.id === state.readOnlyId) return route.fulfill({ status: 403 })
+      venue.status = input.status
+      return route.fulfill({ status: 204 })
+    }
     if (request.method() === 'PATCH' && url.pathname.startsWith('/api/v1/facility/')) {
       const venue = venues.find(item => url.pathname.endsWith(`/${item.id}`))
       if (!venue) return route.fulfill({ status: 404 })
+      if (state.missingUpdate) return route.fulfill({ status: 404 })
       if (!venue.canEdit || state.denyUpdate) return route.fulfill({ status: 403 })
       const input = request.postDataJSON()
       state.patches.push(input)
       if (input.name === 'Duplicate') return route.fulfill({ status: 409 })
       if (input.timezone === 'banana') return route.fulfill({ status: 400, json: { error: { timezone: 'must be a valid timezone' } } })
+      if (state.history && input.timezone && input.timezone !== venue.timezone) return route.fulfill({ status: 422 })
       Object.assign(venue, input)
       return route.fulfill({ json: venue })
     }
-    if (url.pathname === '/api/v1/facility') {
+    if (url.pathname === '/api/v1/facility' || url.pathname === '/api/v1/facility/owner/facilities') {
       if (request.method() === 'POST') {
         expect(request.headers().authorization).toBe(`Bearer ${token}`)
         const input = request.postDataJSON()
         if (input.name === 'Duplicate') return route.fulfill({ status: 409, json: { detail: 'A facility with this name and address already exists' } })
         if (input.timezone === 'banana') return route.fulfill({ status: 400, json: { error: { timezone: 'must be a valid timezone' } } })
-        venues.unshift({ ...input, id: 'created', createdAt: '2026-12-11T00:00:00Z' })
+        venues.unshift({ ...input, id: 'created', createdAt: '2026-12-11T00:00:00Z', status: 'ACTIVE', canEdit: true })
         return route.fulfill({ status: 201, headers: { Location: '/api/v1/facility/created' } })
       }
+      if (url.pathname === '/api/v1/facility') return route.fulfill({ json: { content: [{ id: 'foreign', name: 'Other owner facility', status: 'ACTIVE' }], page: { number: 0, size: 8, totalElements: 1, totalPages: 1 } } })
+      expect(request.headers().authorization).toBe('Bearer ' + token)
+      if (state.emptyList) return route.fulfill({ json: { content: [], page: { number: 0, size: 8, totalElements: 0, totalPages: 0 } } })
       if (state.failList) return route.fulfill({ status: 503, json: { detail: 'Temporarily unavailable' } })
       const number = Number(url.searchParams.get('page') ?? 0)
-      return route.fulfill({ json: { content: venues.slice(number * 8, number * 8 + 8), page: { number, size: 8, totalElements: venues.length, totalPages: Math.ceil(venues.length / 8) } } })
+      return route.fulfill({ json: { content: venues.slice(number * 8, number * 8 + 8).map(venue => ({ ...venue, canEdit: venue.id !== state.readOnlyId })), page: { number, size: 8, totalElements: venues.length, totalPages: Math.ceil(venues.length / 8) } } })
     }
     throw new Error(`Unexpected backend endpoint: ${request.method()} ${url.pathname}`)
   })
@@ -57,10 +76,15 @@ test('owner overview, create errors/success, restore and logout use existing API
   await expect(page.getByRole('heading', { name: 'Harbour Sports Centre', exact: true })).toBeVisible()
   await page.screenshot({ path: testInfo.outputPath('owner-home.png'), fullPage: true })
   await page.getByRole('link', { name: 'Facilities', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Facility management' })).toBeVisible()
-  await expect(page.getByText('All facilities on CourtSlot, including those added by other owners.')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'My facilities' })).toBeVisible()
+  await expect(page.getByText('Only facilities owned by your account appear here.')).toBeVisible()
+  await expect(page.getByRole('row', { name: /Riverside Pickleball Club.*Inactive/ })).toBeVisible()
+  await expect(page.getByText('Other owner facility')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /Previous/ })).toBeDisabled()
+  await page.screenshot({ path: testInfo.outputPath('facilities-desktop.png'), fullPage: true })
   await page.getByRole('button', { name: 'Next →' }).click()
   await expect(page.getByText('Page 2 of 2')).toBeVisible()
+  await expect(page.getByRole('button', { name: /Next/ })).toBeDisabled()
   await page.getByRole('button', { name: 'Add facility', exact: true }).click()
   await page.getByLabel('Facility name').fill('Duplicate')
   await page.getByLabel('Street address').fill('10 Harbour Road')
@@ -76,15 +100,17 @@ test('owner overview, create errors/success, restore and logout use existing API
   await page.getByLabel('Timezone').fill('Australia/Sydney')
   await page.getByRole('button', { name: 'Create facility', exact: true }).click()
   await expect(page.getByRole('dialog')).not.toBeVisible()
-  await expect(page.getByRole('status')).toContainText('Sunrise Courts has been added')
-  await expect(page.getByRole('cell', { name: /Sunrise Courts/ })).toBeVisible()
+  await expect(page.getByRole('status', { name: 'Facility notification' })).toContainText('Sunrise Courts has been added')
+  await expect(page.getByRole('button', { name: 'Edit Sunrise Courts', exact: true })).toBeVisible()
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Facility management' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'My facilities' })).toBeVisible()
   await page.getByRole('button', { name: 'Sign out', exact: true }).click()
   await expect(page).toHaveURL('/login')
   await page.goto('/owner')
   await expect(page).toHaveURL('/login')
   expect(state.requests).toContain('POST /api/v1/auth/logout')
+  expect(state.requests).toContain('GET /api/v1/facility/owner/facilities')
+  expect(state.requests).not.toContain('GET /api/v1/facility')
 })
 
 test('customer cannot enter the owner workspace', async ({ page }) => {
@@ -96,15 +122,53 @@ test('customer cannot enter the owner workspace', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Add facility' })).toHaveCount(0)
 })
 
+test('empty owner list shows an honest first-facility state', async ({ page }) => {
+  const state = await backend(page)
+  state.emptyList = true
+  await signIn(page)
+  await page.getByRole('link', { name: 'Facilities', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Your first facility starts here.' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Add your first facility' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Facility pages' })).toHaveCount(0)
+})
+
+test('guest cannot load the owner facility list', async ({ page }) => {
+  const state = await backend(page)
+  await page.goto('/owner/facilities')
+  await expect(page).toHaveURL('/login')
+  expect(state.requests).not.toContain('GET /api/v1/facility/owner/facilities')
+})
+
+test('owner list shows loading until its response arrives', async ({ page }) => {
+  await backend(page)
+  await signIn(page)
+  await expect(page.getByRole('heading', { name: 'Harbour Sports Centre', exact: true })).toBeVisible()
+  let release!: () => void
+  const waiting = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/api/v1/facility/owner/facilities?*', async route => {
+    await waiting
+    await route.fallback()
+  })
+  await page.getByRole('link', { name: 'Facilities', exact: true }).click()
+  try {
+    await expect(page.getByRole('status')).toContainText('Loading facilities')
+    await expect(page.getByRole('table')).toHaveCount(0)
+  } finally {
+    release()
+  }
+  await expect(page.getByRole('row', { name: /Harbour Sports Centre/ }).first()).toBeVisible()
+})
+
 test('owner edits only their facilities and preserves values after errors', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const state = await backend(page)
   await signIn(page)
   await page.getByRole('link', { name: 'Facilities', exact: true }).click()
-  await expect(page.getByRole('button', { name: /^Edit / })).toHaveCount(1)
+  await expect(page.getByRole('button', { name: /^Edit / })).toHaveCount(8)
   await page.getByRole('button', { name: 'Edit Harbour Sports Centre', exact: true }).click()
   await expect(page.getByLabel('Facility name')).toHaveValue('Harbour Sports Centre')
   await expect(page.getByLabel('Timezone')).toHaveValue('Australia/Sydney')
+  await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toBeDisabled()
   await page.getByLabel('Facility name').fill('Duplicate')
   await page.getByRole('button', { name: 'Save changes', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('already exists')
@@ -120,7 +184,7 @@ test('owner edits only their facilities and preserves values after errors', asyn
   await page.getByLabel('Timezone').fill('Australia/Sydney')
   await page.getByRole('button', { name: 'Save changes', exact: true }).click()
   await expect(page.getByRole('dialog')).not.toBeVisible()
-  await expect(page.getByRole('status')).toContainText('Renamed Courts has been updated')
+  await expect(page.getByRole('status', { name: 'Facility notification' })).toContainText('Renamed Courts has been updated')
   await expect(page.getByRole('button', { name: 'Edit Renamed Courts' })).toBeVisible()
   expect(state.patches.at(-1)).toEqual({ name: 'Renamed Courts' })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
@@ -136,7 +200,7 @@ test('mobile navigation, list retry and keyboard dismissal', async ({ page }, te
   await expect(page.getByRole('alert')).toHaveText('Temporarily unavailable')
   state.failList = false
   await page.getByRole('button', { name: 'Try again', exact: true }).click()
-  await expect(page.getByRole('cell', { name: /Harbour Sports Centre/, exact: false }).first()).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Harbour Sports Centre', exact: true })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   await page.screenshot({ path: testInfo.outputPath('facilities-mobile.png'), fullPage: true })
   await page.getByRole('button', { name: 'Add facility', exact: true }).click()
@@ -145,3 +209,209 @@ test('mobile navigation, list retry and keyboard dismissal', async ({ page }, te
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).not.toBeVisible()
 })
+
+test('inactive facility edits preserve inputs after timezone rejection and send only remaining changes', async ({ page }, testInfo) => {
+  const state = await backend(page)
+  state.history = true
+  await signIn(page)
+  await page.getByRole('link', { name: 'Facilities', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit Riverside Pickleball Club', exact: true }).click()
+  await expect(page.getByLabel('Facility name')).toBeFocused()
+  await page.getByLabel('Area / suburb').fill('Melbourne')
+  await page.getByLabel('Timezone').fill('UTC')
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click()
+  await expect(page.getByText(/timezone cannot change because/)).toBeVisible()
+  await expect(page.getByLabel('Area / suburb')).toHaveValue('Melbourne')
+  await expect(page.getByLabel('Timezone')).toHaveValue('UTC')
+  await page.screenshot({ path: testInfo.outputPath('edit-timezone-conflict.png'), fullPage: true })
+  await page.getByLabel('Timezone').fill('Australia/Sydney')
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click()
+  await expect(page.getByRole('dialog')).not.toBeVisible()
+  expect(state.patches.at(-1)).toEqual({ area: 'Melbourne' })
+  await expect(page.getByRole('row', { name: /Riverside Pickleball Club.*Melbourne.*Inactive/ })).toBeVisible()
+  expect(state.requests).not.toContain('GET /api/v1/facility/venue-1')
+})
+
+test('missing facility keeps edits and offers a safe list reload', async ({ page }) => {
+  const state = await backend(page)
+  await signIn(page)
+  await page.getByRole('link', { name: 'Facilities', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit Harbour Sports Centre', exact: true }).click()
+  await page.getByLabel('Facility name').fill('Unsaved name')
+  state.missingUpdate = true
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('no longer available')
+  await expect(page.getByLabel('Facility name')).toHaveValue('Unsaved name')
+  await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toBeDisabled()
+  state.emptyList = true
+  await page.getByRole('button', { name: 'Reload facilities' }).click()
+  await expect(page.getByRole('dialog')).not.toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Your first facility starts here.' })).toBeVisible()
+  expect(state.requests.filter(request => request === 'PATCH /api/v1/facility/venue-0')).toHaveLength(1)
+})
+
+test('successful edit is not retried when list refresh fails', async ({ page }) => {
+  const state = await backend(page)
+  await signIn(page)
+  await page.getByRole('link', { name: 'Facilities', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit Harbour Sports Centre', exact: true }).click()
+  await page.getByLabel('Facility name').fill('Saved facility')
+  state.failList = true
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click()
+  await expect(page.getByRole('dialog')).not.toBeVisible()
+  await expect(page.getByRole('status', { name: 'Facility notification' })).toContainText('Saved facility has been updated')
+  await expect(page.getByRole('alert')).toContainText('Temporarily unavailable')
+  state.failList = false
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.getByRole('button', { name: 'Edit Saved facility', exact: true })).toBeVisible()
+  expect(state.requests.filter(request => request === 'PATCH /api/v1/facility/venue-0')).toHaveLength(1)
+})
+
+test('saving blocks duplicate submit and dismissal; cancel restores focus without a write', async ({ page }) => {
+  const state = await backend(page)
+  await signIn(page)
+  await page.getByRole('link', { name: 'Facilities', exact: true }).click()
+  const edit = page.getByRole('button', { name: 'Edit Harbour Sports Centre', exact: true })
+  await edit.click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).not.toBeVisible()
+  await expect(edit).toBeFocused()
+  expect(state.patches).toHaveLength(0)
+  await edit.click()
+  await page.getByLabel('Facility name').fill('Saved once')
+  let release!: () => void
+  const waiting = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/api/v1/facility/venue-0', async route => { await waiting; await route.fallback() })
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click()
+  try {
+    await expect(page.getByRole('button', { name: 'Saving…' })).toBeDisabled()
+    await expect(page.getByLabel('Facility name')).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await page.getByRole('dialog').locator('form').dispatchEvent('submit')
+  } finally { release() }
+  await expect(page.getByRole('dialog')).not.toBeVisible()
+  await expect(page.getByRole('button', { name: 'Edit Saved once', exact: true })).toBeVisible()
+  expect(state.patches).toHaveLength(1)
+})
+
+test('edit respects canEdit and whitespace validation', async ({ page }) => {
+  const state = await backend(page)
+  state.readOnlyId = 'venue-0'
+  await signIn(page)
+  await page.getByRole('link', { name: 'Facilities', exact: true }).click()
+  await expect(page.getByRole('row', { name: /Harbour Sports Centre 1 Harbour/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Edit Harbour Sports Centre', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Deactivate Harbour Sports Centre', exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Edit Riverside Pickleball Club', exact: true }).click()
+  await page.getByLabel('Facility name').fill('   ')
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click()
+  await expect(page.getByText('This field is required.', { exact: true })).toBeVisible()
+  expect(state.patches).toHaveLength(0)
+})
+
+for (const mobile of [false, true]) {
+  test(`owner deactivates and reactivates with confirmation on ${mobile ? 'mobile' : 'desktop'}`, async ({ page }, testInfo) => {
+    if (mobile) await page.setViewportSize({ width: 390, height: 844 })
+    const state = await backend(page)
+    await signIn(page)
+    await page.getByRole('link', { name: 'Facilities', exact: true }).click()
+    const deactivate = page.getByRole('button', { name: 'Deactivate Harbour Sports Centre', exact: true })
+    await deactivate.click()
+    await expect(page.getByRole('dialog')).toContainText('Harbour Sports Centre')
+    await expect(page.getByRole('dialog')).toContainText('Confirmed bookings that have not ended')
+    await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused()
+    expect(state.statusChanges).toHaveLength(0)
+    await page.keyboard.press('Escape')
+    await expect(deactivate).toBeFocused()
+    await deactivate.click()
+    await page.screenshot({ path: testInfo.outputPath('status-confirmation.png'), fullPage: true })
+    await page.getByRole('button', { name: 'Deactivate facility', exact: true }).click()
+    await expect(page.getByRole('dialog')).not.toBeVisible()
+    await expect(page.getByRole('status', { name: 'Facility notification' })).toContainText('has been deactivated')
+    await page.getByRole('button', { name: 'Activate Harbour Sports Centre', exact: true }).click()
+    await expect(page.getByRole('dialog')).toContainText('public directory again')
+    await page.getByRole('button', { name: 'Activate facility', exact: true }).click()
+    await expect(page.getByRole('dialog')).not.toBeVisible()
+    await expect(page.getByRole('status', { name: 'Facility notification' })).toContainText('has been activated')
+    await expect(deactivate).toBeVisible()
+    expect(state.statusChanges).toEqual([{ id: 'venue-0', status: 'INACTIVE' }, { id: 'venue-0', status: 'ACTIVE' }])
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  })
+}
+
+test('booking conflict keeps the existing status and provides a specific explanation', async ({ page }) => {
+  const state = await backend(page)
+  state.statusError = 409
+  await signIn(page)
+  await page.getByRole('link', { name: 'Facilities', exact: true }).click()
+  await page.getByRole('button', { name: 'Deactivate Harbour Sports Centre', exact: true }).click()
+  await page.getByRole('button', { name: 'Deactivate facility', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('confirmed bookings that have not ended')
+  await expect(page.getByRole('alert')).not.toContainText('already exists')
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(page.getByRole('row', { name: /Harbour Sports Centre 1 Harbour Road.*Active/ })).toBeVisible()
+  await expect(page.getByRole('status', { name: 'Facility notification' })).toHaveCount(0)
+  expect(state.statusChanges).toHaveLength(1)
+})
+
+test('status save blocks duplicate submit and dismissal until the response arrives', async ({ page }) => {
+  const state = await backend(page)
+  await signIn(page)
+  await page.getByRole('link', { name: 'Facilities', exact: true }).click()
+  await page.getByRole('button', { name: 'Deactivate Harbour Sports Centre', exact: true }).click()
+  let release!: () => void
+  const waiting = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/api/v1/facility/venue-0/status', async route => { await waiting; await route.fallback() })
+  await page.getByRole('button', { name: 'Deactivate facility', exact: true }).click()
+  try {
+    await expect(page.getByRole('button', { name: 'Changing status…', exact: true })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Close status confirmation' })).toBeDisabled()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await page.getByRole('dialog').locator('form').dispatchEvent('submit')
+  } finally { release() }
+  await expect(page.getByRole('dialog')).not.toBeVisible()
+  await expect(page.getByRole('button', { name: 'Activate Harbour Sports Centre', exact: true })).toBeVisible()
+  expect(state.statusChanges).toHaveLength(1)
+})
+
+test('successful status change remains successful when refresh fails and retry only reads', async ({ page }) => {
+  const state = await backend(page)
+  await signIn(page)
+  await page.getByRole('link', { name: 'Facilities', exact: true }).click()
+  await page.getByRole('button', { name: 'Deactivate Harbour Sports Centre', exact: true }).click()
+  state.failList = true
+  await page.getByRole('button', { name: 'Deactivate facility', exact: true }).click()
+  await expect(page.getByRole('dialog')).not.toBeVisible()
+  await expect(page.getByRole('status', { name: 'Facility notification' })).toContainText('has been deactivated')
+  await expect(page.getByRole('alert')).toContainText('Temporarily unavailable')
+  state.failList = false
+  await page.getByRole('button', { name: 'Try again', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Activate Harbour Sports Centre', exact: true })).toBeVisible()
+  expect(state.statusChanges).toHaveLength(1)
+})
+
+for (const statusCode of [403, 404, 500]) {
+  test(`status ${statusCode} offers reload without claiming success or repeating the write`, async ({ page }) => {
+    const state = await backend(page)
+    state.statusError = statusCode
+    await signIn(page)
+    await page.getByRole('link', { name: 'Facilities', exact: true }).click()
+    await page.getByRole('button', { name: 'Deactivate Harbour Sports Centre', exact: true }).click()
+    await page.getByRole('button', { name: 'Deactivate facility', exact: true }).click()
+    const expected = statusCode === 403 ? 'permission' : statusCode === 404 ? 'no longer available' : 'could not confirm'
+    await expect(page.getByRole('alert')).toContainText(expected)
+    await expect(page.getByRole('button', { name: 'Deactivate facility', exact: true })).toBeDisabled()
+    await expect(page.getByRole('status', { name: 'Facility notification' })).toHaveCount(0)
+    if (statusCode === 404) state.emptyList = true
+    await page.getByRole('button', { name: 'Reload facilities', exact: true }).click()
+    await expect(page.getByRole('dialog')).not.toBeVisible()
+    if (statusCode === 404) await expect(page.getByRole('heading', { name: 'Your first facility starts here.' })).toBeVisible()
+    else await expect(page.getByRole('button', { name: 'Deactivate Harbour Sports Centre', exact: true })).toBeVisible()
+    expect(state.statusChanges).toHaveLength(1)
+  })
+}

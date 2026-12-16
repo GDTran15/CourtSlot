@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import Icon from '../../components/owner/Icon'
+import FacilityStatusBadge from '../../components/owner/FacilityStatusBadge'
 import { useFacilityPage } from '../../components/owner/useFacilityPage'
 
 export default function OwnerHomePage() {
@@ -12,14 +13,14 @@ export default function OwnerHomePage() {
     </section>
     <div className="owner-quick-grid">
       <Link className="owner-quick-card" to="/owner/facilities?create=1"><span className="owner-symbol"><Icon name="plus" size={24} /></span><div><h3>Add a new facility</h3><p>Start with the name, location and timezone.</p></div><Icon name="arrow" /></Link>
-      <Link className="owner-quick-card" to="/owner/facilities"><span className="owner-symbol owner-symbol-sand"><Icon name="facility" size={24} /></span><div><h3>Explore the directory</h3><p>See the latest facilities across CourtSlot.</p></div><Icon name="arrow" /></Link>
+      <Link className="owner-quick-card" to="/owner/facilities"><span className="owner-symbol owner-symbol-sand"><Icon name="facility" size={24} /></span><div><h3>View your facilities</h3><p>See your active and inactive venues.</p></div><Icon name="arrow" /></Link>
     </div>
     <section className="owner-panel" aria-labelledby="recent-facilities-title">
-      <div className="owner-panel-heading"><div><p className="owner-eyebrow">THE COURTSLOT COMMUNITY</p><h2 id="recent-facilities-title">Recently added facilities</h2><p>New places in the shared directory, from all owners.</p></div><Link className="owner-text-link" to="/owner/facilities">View directory <Icon name="arrow" size={17} /></Link></div>
+      <div className="owner-panel-heading"><div><p className="owner-eyebrow">YOUR FACILITIES</p><h2 id="recent-facilities-title">Your recent facilities</h2><p>The latest facilities added by your account.</p></div><Link className="owner-text-link" to="/owner/facilities">View facilities <Icon name="arrow" size={17} /></Link></div>
       {loading ? <div className="owner-state" role="status"><span className="owner-spinner" />Loading facilities…</div>
         : error ? <div className="owner-state"><p role="alert">{error}</p><button className="owner-button owner-button-outline" onClick={reload}>Try again</button></div>
         : !data?.content.length ? <div className="owner-state"><span className="owner-symbol"><Icon name="facility" size={28} /></span><h3>Room for the first facility.</h3><p>Add a place and help get the community playing.</p><Link className="owner-text-link" to="/owner/facilities?create=1">Add a facility <Icon name="arrow" size={17} /></Link></div>
-        : <div className="owner-recent-list">{data.content.slice(0, 3).map((facility, index) => <div className="owner-recent-row" key={facility.id}><span className={`owner-venue-mark owner-venue-mark-${index % 3}`}><Icon name="facility" size={23} /></span><div className="owner-recent-name"><h3>{facility.name}</h3><p>{facility.address}</p></div><span className="owner-area"><Icon name="pin" size={15} />{facility.area}</span><time dateTime={facility.createdAt}>{new Date(facility.createdAt).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' })}</time></div>)}</div>}
+        : <div className="owner-recent-list">{data.content.slice(0, 3).map((facility, index) => <div className="owner-recent-row" key={facility.id}><span className={`owner-venue-mark owner-venue-mark-${index % 3}`}><Icon name="facility" size={23} /></span><div className="owner-recent-name"><h3>{facility.name}</h3><p>{facility.address}</p></div><span className="owner-area"><Icon name="pin" size={15} />{facility.area}</span><FacilityStatusBadge status={facility.status} /></div>)}</div>}
     </section>
   </>
 }

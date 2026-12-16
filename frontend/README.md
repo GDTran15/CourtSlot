@@ -70,16 +70,20 @@ Tài liệu: https://reactrouter.com/start/declarative/installation
 
 Sign in with an existing backend account that has `ROLE_OWNER`. Registration creates a customer account; the frontend does not assign owner permissions.
 
-- `/owner`: owner overview, navigation, and recently added facilities.
-- `/owner/facilities`: paginated shared directory and a create-facility dialog.
+- `/owner`: owner overview, navigation, and the owner's recently added facilities, including inactive ones.
+- `/owner/facilities`: paginated owner-only list with desktop table/mobile cards, timezone/status badges, and a shared create/edit dialog.
 - Creation sends name, address, area, and timezone to `POST /api/v1/facility`; validation and duplicate errors preserve the form entries.
 
-The directory uses `GET /api/v1/facility` and includes facilities from all owners. The backend has no owner-filtered list, edit, or delete endpoint, so those features are not offered.
+Management views use `GET /api/v1/facility/owner/facilities`, which scopes results to the authenticated owner and includes ACTIVE and INACTIVE facilities. The public-list helper remains separate. Edit sends only changed name/address/area/timezone fields to `PATCH /api/v1/facility/{id}`. Values are preserved after validation, permission, missing-resource, duplicate or timezone-history errors. Inactive facilities are edited directly from owner-list records. Activate/Deactivate opens a named confirmation and sends only status to `PATCH /api/v1/facility/{id}/status`, accepting its empty 204 response. Deactivation conflicts explain unfinished confirmed bookings. Successful changes refresh the owner list; a failed refresh retries GET only. There is no delete action.
+
+New facility components use prefixed Tailwind utilities (`tw:`) without Preflight, preserving existing page and form styles. Read [the beginner facility guide](docs/facility-frontend-guide.md) to follow the DTO types, loading hook, page state and list rendering.
 
 Authentication uses the existing sign-in, refresh, me, and logout endpoints. Access tokens remain in memory. Refresh uses the HttpOnly cookie; protected requests retry once after a 401 and never retry a 403. An account change during refresh requires signing in again before a pending operation can proceed. Backend authorization remains authoritative.
 
 The backend refresh cookie is Secure: use HTTPS for deployment and a browser-supported localhost setup for development. Production hosting must forward `/api` to Spring and serve `index.html` for frontend routes including `/owner/facilities`.
 
 Run `npm run test:e2e` for desktop/mobile Playwright checks using Microsoft Edge. These tests mock the existing backend contracts; they do not verify a running database or real cookie delivery. `npm test` covers the API/session helpers, including refresh concurrency and logout races.
+
+Run `npx playwright test --workers=1` for the full browser suite. The edit-flow test is now enabled alongside tests for 422 timezone errors, 404 reload, blocked duplicate submission, keyboard dismissal/focus and refresh failure after a successful edit. These remain mocked-browser checks, not a real-backend end-to-end run.
 
 
