@@ -68,4 +68,11 @@ public class GlobalHandlerException {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(problemDetail);
     }
 
+
+    @ExceptionHandler(FacilityUnableToInactiveException.class)
+    public ResponseEntity<ProblemDetail> handleFacilityUnableToInActive(FacilityUnableToInactiveException ex){
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        problemDetail.setTitle("Unable to Inactive");
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(problemDetail);
+    }
 }

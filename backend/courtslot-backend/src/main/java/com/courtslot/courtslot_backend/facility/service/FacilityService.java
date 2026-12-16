@@ -1,11 +1,12 @@
 package com.courtslot.courtslot_backend.facility.service;
 
-import com.courtslot.courtslot_backend.facility.dto.FacilityRequest;
-import com.courtslot.courtslot_backend.facility.dto.FacilityResponse;
-import com.courtslot.courtslot_backend.facility.dto.FacilityUpdateRequest;
+import com.courtslot.courtslot_backend.facility.dto.request.FacilityChangeStatusRequest;
+import com.courtslot.courtslot_backend.facility.dto.request.FacilityRequest;
+import com.courtslot.courtslot_backend.facility.dto.response.FacilityResponse;
+import com.courtslot.courtslot_backend.facility.dto.request.FacilityUpdateRequest;
+import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.http.ResponseEntity;
 
 import java.util.UUID;
 
@@ -19,4 +20,6 @@ public interface FacilityService {
     Page<FacilityResponse> getOwnFacilities(Pageable pageable, UUID ownerId);
 
     FacilityResponse getFacility(UUID id);
+
+    void changeFacilityStatus(@Valid FacilityChangeStatusRequest request, UUID id, UUID ownerId);
 }

@@ -1,4 +1,5 @@
-import com.courtslot.courtslot_backend.court.model.Court;
+package com.courtslot.courtslot_backend.court.model;
+
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;

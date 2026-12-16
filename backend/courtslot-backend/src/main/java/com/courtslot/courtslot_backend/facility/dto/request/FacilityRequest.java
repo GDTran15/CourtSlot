@@ -1,4 +1,4 @@
-package com.courtslot.courtslot_backend.facility.dto;
+package com.courtslot.courtslot_backend.facility.dto.request;
 
 import com.courtslot.courtslot_backend.facility.validation.ValidTimezone;
 import jakarta.validation.constraints.NotBlank;

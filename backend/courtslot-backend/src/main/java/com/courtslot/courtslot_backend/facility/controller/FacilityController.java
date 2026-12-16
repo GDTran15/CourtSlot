@@ -1,9 +1,9 @@
 package com.courtslot.courtslot_backend.facility.controller;
 
-import com.courtslot.courtslot_backend.facility.dto.FacilityRequest;
-import com.courtslot.courtslot_backend.facility.dto.FacilityResponse;
-import com.courtslot.courtslot_backend.facility.dto.FacilityUpdateRequest;
-import com.courtslot.courtslot_backend.facility.model.Facility;
+import com.courtslot.courtslot_backend.facility.dto.request.FacilityChangeStatusRequest;
+import com.courtslot.courtslot_backend.facility.dto.request.FacilityRequest;
+import com.courtslot.courtslot_backend.facility.dto.response.FacilityResponse;
+import com.courtslot.courtslot_backend.facility.dto.request.FacilityUpdateRequest;
 import com.courtslot.courtslot_backend.facility.service.FacilityService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -59,14 +59,17 @@ public class FacilityController {
     @GetMapping("/owner/facilities")
     public PagedModel<FacilityResponse> getOwnerFacilities(@PageableDefault(size = 20, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC)
                                                                    Pageable pageable, @AuthenticationPrincipal Jwt jwt) {
-        List<String> roles = jwt == null ? List.of() : jwt.getClaimAsStringList("roles");
-        UUID viewerId = roles != null && roles.contains("ROLE_OWNER")
-                ? UUID.fromString(jwt.getClaimAsString("user_id")) : null; // check whether the viewer are owner or not
-
-
-
-        return new PagedModel<>(facilityService.getOwnFacilities(pageable, viewerId));
+        UUID ownerId = UUID.fromString(jwt.getClaimAsString("user_id"));
+        return new PagedModel<>(facilityService.getOwnFacilities(pageable, ownerId));
     }
 
+
+    @PatchMapping("/{id}/status")
+    public ResponseEntity<Void> changeStatus(@Valid @RequestBody FacilityChangeStatusRequest request, @PathVariable UUID id,
+                                           @AuthenticationPrincipal Jwt jwt){
+        UUID ownerId = UUID.fromString(jwt.getClaimAsString("user_id"));
+        facilityService.changeFacilityStatus(request, id, ownerId);
+        return ResponseEntity.noContent().build();
+    }
 
 }

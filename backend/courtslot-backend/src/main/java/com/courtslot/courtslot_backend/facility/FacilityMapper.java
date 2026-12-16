@@ -1,7 +1,7 @@
 package com.courtslot.courtslot_backend.facility;
 
-import com.courtslot.courtslot_backend.facility.dto.FacilityRequest;
-import com.courtslot.courtslot_backend.facility.dto.FacilityResponse;
+import com.courtslot.courtslot_backend.facility.dto.request.FacilityRequest;
+import com.courtslot.courtslot_backend.facility.dto.response.FacilityResponse;
 import com.courtslot.courtslot_backend.facility.model.Facility;
 import org.springframework.stereotype.Service;
 import java.util.UUID;
@@ -26,7 +26,8 @@ public class FacilityMapper {
                 facility.getArea(),
                 facility.getCreatedAt(),
                 facility.getTimezone(),
-                viewerId != null && viewerId.equals(facility.getOwner().getId()));
+                viewerId != null && viewerId.equals(facility.getOwner().getId()),
+                facility.getStatus());
     }
 
 }

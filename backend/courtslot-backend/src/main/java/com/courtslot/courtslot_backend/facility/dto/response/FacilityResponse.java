@@ -1,5 +1,6 @@
-package com.courtslot.courtslot_backend.facility.dto;
+package com.courtslot.courtslot_backend.facility.dto.response;
 
+import com.courtslot.courtslot_backend.facility.FacilityStatus;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -10,6 +11,7 @@ public record FacilityResponse(
         String area,
         Instant createdAt,
         String timezone,
-        boolean canEdit
+        boolean canEdit,
+        FacilityStatus status
 ) {
 }

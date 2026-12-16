@@ -1,5 +1,65 @@
 # CourtSlot development progress
 
+## 2026-12-16 developer acceptance
+
+The user confirmed "i have verified" and requested a conventional commit and push to GitHub. Facility corrections T1-T5 are now Done under the project definition of done. The 90-test verification evidence and remaining out-of-scope limitations below still apply. Earlier pending-review statements describe historical checkpoints.
+
+## 2026-12-16 update: facility corrections T3-T5
+
+The user's "finsh T3 T4 and t5" authorized sequential completion without intermediate approval pauses and accepted continuation after T2. T3-T5 are implemented and verified; final developer acceptance remains pending. Earlier entries below describe historical checkpoints.
+
+### T3: PostgreSQL verification
+
+- Added Spring Boot-managed Testcontainers PostgreSQL/JUnit dependencies (resolved version 2.0.5). FacilityPostgresTest starts an isolated PostgreSQL 17 Alpine container and overrides the test datasource; Flyway runs V1-V7 and Hibernate validates mappings. Docker is required; unavailable Docker is not silently skipped.
+- Clean migration/entity validation passed before T4 implementation. Final tests also exercise actual facility uniqueness and booking overlap exclusion, including allowed half-open adjacency. No applied migration was edited.
+- CourtBlackout's missing package declaration was fixed in T5 to enable entity scanning and its history repository; the final PostgreSQL run validates that mapping too.
+
+### T4: Facility status transitions
+
+- Renamed the service operation to changeFacilityStatus and updated its controller/interface call sites. ACTIVE and INACTIVE are honored. Only INACTIVE checks CONFIRMED bookings with endsAt > injected Clock instant, across all courts in the facility.
+- Preserved transactional facility locking and role/ownership enforcement; changes are persisted by JPA dirty checking. Existing bookings and cancellation history are retained.
+- PostgreSQL tests verify deactivation/reactivation/repeated states, activation with unfinished bookings, future and ongoing blockers, exact end boundary, ended/cancelled exclusions, other-facility isolation, invalid status requests and authorization.
+- A coordinated transaction test observes an actual PostgreSQL lock wait using pg_blocking_pids, commits a booking under the facility lock, then verifies waiting deactivation sees it and returns 409.
+
+### T5: Timezone history protection
+
+- A changed timezone checks for any booking or stored blackout across the facility under the existing facility write lock. Historical/cancelled bookings count. Conflicts return the approved 422; unchanged or omitted timezone remains allowed.
+- Added booking/blackout repository existence predicates and corrected the blackout entity package. No new mutation APIs or schema changes.
+- PostgreSQL tests cover past/future confirmed/cancelled bookings, past/future blackouts on another court in the same facility, other-facility isolation, successful changes without own history, unchanged/omitted timezone, and rollback of name/address/area/timezone/updatedAt after a rejected multi-field PATCH.
+- Coordinated lock tests prove a waiting timezone PATCH rejects after a booking or blackout writer commits history under the facility lock.
+
+### Final verification and limitations
+
+- `mvn -Dspring.profiles.active=test test`: PASS, 90 tests, 0 failures/errors/skips, including 27 real PostgreSQL tests. Main and test sources compile. Evidence: backend/courtslot-backend/target/facility-final-regression.log and target/surefire-reports/.
+- Earlier sequential checks: clean PostgreSQL harness 1/1 passed; T4 PostgreSQL checks 12/12 passed; initial T5 checks 24/24 passed before final validation cases brought PostgreSQL coverage to 27.
+- `git diff --check` passed. Implementation reviewed for all service call sites, authorization-before-mutation, transaction/lock scope, history query scoping, response semantics and schema preservation. Existing uncommitted work was preserved; no commit or deployment made.
+- Legacy H2 enum DDL and JVM agent warnings remain in the existing suite. They do not affect the successful PostgreSQL migration and validation run and are not substituted for PostgreSQL evidence.
+- These lock tests represent compliant scheduling writers using real transactions; booking/blackout mutation endpoints remain outside scope. They do not certify full booking-vs-blackout API concurrency, idempotency, cancellation policy, or DST scheduling behavior for unimplemented features. No full-stack/UI tests were run for these backend-only corrections.
+
+## 2026-12-16 update: facility corrections T2
+
+The user's "continu with task 2" accepted the T1 checkpoint and authorized T2. T2 is implemented and tested, awaiting developer review before T3.
+
+- Owner-list controller passes authenticated JWT identity directly; service enforces OWNER before repository access. Owner scoping remains in the repository query and includes inactive facilities.
+- Missing facility detail and status targets now use the same 404 ResponseStatusException as ordinary facility PATCH. This correction is confined to facility code; unrelated resource exceptions are unchanged.
+- FacilityResponse now includes persisted status via the shared mapper; existing fields, routes and pagination envelopes remain intact.
+- Added five regression tests for missing detail/status targets, owner-list 401/403, isolation with two owners and both statuses, empty owner lists, and public ACTIVE-only listing with explicit nonempty status assertions. Extended existing PATCH/detail assertions to check status.
+- Verification: `mvn -Dspring.profiles.active=test -Dtest=Facility*Test test` passed: 44 tests, 0 failures/errors/skips, including 20 FacilityUpdateIntegrationTest cases. Main/test compilation and `git diff --check` passed. Evidence: backend/courtslot-backend/target/facility-t2-test.log and target/surefire-reports/.
+- Reviewed all FacilityResponse constructor call sites and the controller/service authorization path. Existing H2 enum DDL warnings remain; these results do not certify PostgreSQL schema, locking or concurrency. PostgreSQL Testcontainers verification remains T3.
+- T3-T5 remain unstarted. Status transition behavior and timezone-history protection remain pending T4/T5. No schema, dependency or frontend changes; no commit made.
+
+## 2026-12-16 update: facility corrections T1
+
+The user approved the facility-corrections specification and plan. T1 is implemented and tested, awaiting developer review before T2; it is not yet marked Done. The older audit below is historical and remains unchanged.
+
+- Status controller now derives ownerId from the authenticated JWT and passes it through the service contract.
+- Status service enforces OWNER and checks facility ownership after acquiring the existing facility lock, before booking queries or mutation. Existing uncommitted changes were preserved.
+- Added four test cases covering a foreign OWNER, CUSTOMER, CUSTOMER assigned as facility owner (role independent of ownership), and missing/invalid authentication. Denials assert the persisted facility remains ACTIVE.
+- Verification: `mvn -Dspring.profiles.active=test -Dtest=FacilityUpdateIntegrationTest test` passed: 15 tests, 0 failures/errors/skips. Main and test sources compiled. `git diff --check` passed. Evidence: backend/courtslot-backend/target/surefire-reports/com.courtslot.courtslot_backend.facility.FacilityUpdateIntegrationTest.txt.
+- Initial sandboxed Maven run could not access dependencies; the authorized escalated run succeeded. Existing H2 enum DDL warnings remain. This is authorization regression evidence only, not PostgreSQL constraint/concurrency verification or successful status-transition coverage; those are T3/T4.
+- Implementation review: checked all status service call sites and verified the role/ownership checks precede booking access and mutation. No schema or dependency changes. No commit made.
+- T2-T5 remain: owner reads/404/status response, PostgreSQL harness, status transitions/Clock boundaries, timezone history protection. The existing always-INACTIVE status behavior remains pending T4.
+
 Audit date: 2026-12-11 (Australia/Sydney).
 Repository baseline: `02d8d3c` (`feat(owner): add facility management workspace`), plus existing uncommitted facility PATCH work and ignore-rule changes.
 Status: **P0 foundations partially implemented; specification review and P0 core gate remain open.**
