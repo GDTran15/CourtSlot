@@ -46,8 +46,17 @@ public class FacilityServiceImp implements FacilityService{
 
     @Override
     @Transactional(readOnly = true)
-    public Page<FacilityResponse> getFacilities(Pageable pageable, UUID viewerId) {
-        return facilityRepository.findAll(pageable).map(facility -> facilityMapper.toFacilityResponse(facility, viewerId));
+    public Page<FacilityResponse> getActiveFacilities(Pageable pageable, UUID viewerId) {
+        return facilityRepository.findAllByStatus(FacilityStatus.ACTIVE,pageable)
+                                 .map(facility -> facilityMapper.toFacilityResponse(facility, viewerId));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<FacilityResponse> getOwnFacilities(Pageable pageable, UUID ownerId){
+        return facilityRepository.findAllByOwner(appUserRepository.getReferenceById(ownerId), pageable).map(
+                facility -> facilityMapper.toFacilityResponse(facility,ownerId)
+        );
     }
 
     @Override

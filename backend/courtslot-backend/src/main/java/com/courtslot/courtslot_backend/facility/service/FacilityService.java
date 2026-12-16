@@ -12,10 +12,11 @@ import java.util.UUID;
 public interface FacilityService {
     UUID createFacility(FacilityRequest request, UUID ownerId);
 
-    Page<FacilityResponse> getFacilities(Pageable pageable, UUID viewerId);
+    Page<FacilityResponse> getActiveFacilities(Pageable pageable, UUID viewerId);
 
     FacilityResponse updateFacility(UUID id, FacilityUpdateRequest request, UUID ownerId);
 
+    Page<FacilityResponse> getOwnFacilities(Pageable pageable, UUID ownerId);
 
     FacilityResponse getFacility(UUID id);
 }

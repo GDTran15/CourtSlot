@@ -37,12 +37,12 @@ public class FacilityController {
     }
 
     @GetMapping()
-    public PagedModel<FacilityResponse> getFacilityList(@PageableDefault(size = 20, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC)
+    public PagedModel<FacilityResponse> getFacilityList(@PageableDefault(size = 20, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC)// coi cai nay
                                                         Pageable pageable, @AuthenticationPrincipal Jwt jwt) {
         List<String> roles = jwt == null ? List.of() : jwt.getClaimAsStringList("roles");
         UUID viewerId = roles != null && roles.contains("ROLE_OWNER")
                 ? UUID.fromString(jwt.getClaimAsString("user_id")) : null;
-        return new PagedModel<>(facilityService.getFacilities(pageable, viewerId));
+        return new PagedModel<>(facilityService.getActiveFacilities(pageable, viewerId));
     }
 
     @PatchMapping("/{id}")
@@ -55,5 +55,18 @@ public class FacilityController {
     public ResponseEntity<FacilityResponse> publicViewFacilityDetails(@PathVariable UUID id) {
         return ResponseEntity.ok(facilityService.getFacility(id));
     }
+
+    @GetMapping("/owner/facilities")
+    public PagedModel<FacilityResponse> getOwnerFacilities(@PageableDefault(size = 20, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC)
+                                                                   Pageable pageable, @AuthenticationPrincipal Jwt jwt) {
+        List<String> roles = jwt == null ? List.of() : jwt.getClaimAsStringList("roles");
+        UUID viewerId = roles != null && roles.contains("ROLE_OWNER")
+                ? UUID.fromString(jwt.getClaimAsString("user_id")) : null; // check whether the viewer are owner or not
+
+
+
+        return new PagedModel<>(facilityService.getOwnFacilities(pageable, viewerId));
+    }
+
 
 }
