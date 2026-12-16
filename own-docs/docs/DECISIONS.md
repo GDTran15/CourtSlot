@@ -1,5 +1,17 @@
 # Approved decisions
 
+## 2026-12-16: Facility frontend F3
+
+The user instructed "continue F3", accepting continuation after F2 and authorizing activation/deactivation confirmations, empty 204 handling, booking-conflict feedback, guarded submission and authoritative refresh. F4 remains a separate task.
+
+## 2026-12-16: Facility frontend F2
+
+The user instructed "continue with F2", accepting continuation after F1 and authorizing the planned shared create/edit dialog, changed-field PATCH, contextual error handling and learning-guide extension. F3 status controls and F4 final integration work remain separate tasks.
+
+## 2026-12-16: Facility frontend F1
+
+The user approved the facility-frontend design/specification/plan and starting F1 with "yes start with F1". Keep the existing owner visual style; introduce Tailwind for new facility components without a global reset; use the implemented owner-list API; display status and timezone on desktop/mobile; explain the code in plain English. Scope remains the current facility backend. Edit/status UI is designed but implementation belongs to subsequent tasks F2/F3. No backend contract changes or unrelated redesign approved.
+
 ## 2026-12-16: Facility corrections
 
 The user approved `specs/facility-corrections/spec.md`, its plan, and the first task with "yes apply the plan please" after being presented the plan and proposed 422 response.

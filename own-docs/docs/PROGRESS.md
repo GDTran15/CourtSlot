@@ -1,5 +1,29 @@
 # CourtSlot development progress
 
+## 2026-12-16 update: facility frontend F2
+
+User authorized continuing after F1 with F2. F2 is implemented and tested, awaiting developer acceptance; F3/F4 remain pending.
+
+- Replaced CreateFacilityDialog with FacilityFormDialog shared by create/edit. Edit uses owner-list records, including inactive facilities, and keeps a separate controlled draft. Required/max-length validation, unchanged-save disabling, immediate double-submit protection, Escape/cancel guards and focus restoration are included.
+- Added getFacilityChanges and updateFacility helpers. PATCH contains changed allowlisted fields only; untouched values, status, IDs and owner fields are not copied into the request. The saved name comes from the backend response.
+- Added canEdit-gated actions to desktop rows/mobile cards. Permission, field-validation, duplicate, missing-resource and timezone-history errors preserve inputs. A 404 disables Save and offers explicit close-and-reload; restoring the original timezone after 422 permits other edits.
+- Successful writes and subsequent list refresh are separate. Refresh failure leaves the success notification visible and retries GET only. Creation still resets to page zero; edits keep the current page.
+- Verification: npm test passed 13 tests; npm run build and npm run lint passed; full `npx playwright test --workers=1` passed 12 scenarios with no exclusions/skips. Enabled and updated the prior edit-flow test. Added tests for 422/inactive edit, 404 reload, 403 and 400/409 preserved inputs, successful-write/failed-refresh separation, canEdit, whitespace validation, saving guards and keyboard focus. An older create assertion initially matched both name and action cells; targeting the new Edit button resolved it.
+- Desktop list, timezone-conflict dialog and mobile form screenshots inspected. Tests use HTTP mocks; no real-backend E2E or user data mutation is claimed. Backend unchanged. Diff reviewed for payload scope, stale-draft isolation, retry behavior and task boundaries. No commit/push performed.
+- Extended frontend/docs/facility-frontend-guide.md with the full Edit flow, controlled inputs, callback props, state vs ref, Partial DTOs and error handling. README updated; F1's temporary browser-test exclusion removed.
+
+## 2026-12-16 update: facility frontend F1
+
+User approved F1 after reviewing the facility-frontend design and plan. F1 is implemented and tested, awaiting developer acceptance; F2-F4 remain pending.
+
+- Added Tailwind 4.3.5 with its Vite plugin, prefixed utilities and no Preflight to preserve existing global CSS. No backend changes.
+- Facility TypeScript response now includes timezone, canEdit and ACTIVE/INACTIVE status. Added a dedicated listOwnerFacilities helper; both owner pages use it through useFacilityPage. Public listing remains separate.
+- Replaced the shared-directory management view with My facilities, an owned count, desktop table/mobile cards, readable status badges and timezones. Retained create, pagination, loading, empty, retry and success behavior. Owner overview now uses ownership-specific copy and status badges.
+- Kept list fetching/cancellation in a readable hook, page coordination in FacilitiesPage and display in FacilityList/FacilityStatusBadge. Added frontend/docs/facility-frontend-guide.md explaining DTOs, hooks, JSX/props, events and Tailwind with a Next-page walkthrough. README now matches the current backend/UI.
+- Verification: npm test passed 11 tests; npm run build and npm run lint passed. `npx playwright test --workers=1 --grep-invert "owner edits only"` passed 6 scenarios: owner create/list/pagination/session behavior, customer/guest denial, empty state, delayed loading and mobile retry/dialog dismissal. Desktop and mobile screenshots inspected. One intermediate browser rerun exposed an ambiguous status selector during refresh; naming the success region and targeting it fixed the test.
+- Browser tests use HTTP fixtures, including a separate public list to detect accidental use; this is not a real-backend end-to-end run. The pre-existing edit test remains excluded because edit is F2, so the full browser suite is not claimed green. No production or local user records were mutated for testing.
+- Reviewed endpoint scoping, stale-response cancellation, status text accessibility, empty-body create handling and scope boundaries. No edit/status controls added before their tasks. No commit or push performed for F1.
+
 ## 2026-12-16 developer acceptance
 
 The user confirmed "i have verified" and requested a conventional commit and push to GitHub. Facility corrections T1-T5 are now Done under the project definition of done. The 90-test verification evidence and remaining out-of-scope limitations below still apply. Earlier pending-review statements describe historical checkpoints.
