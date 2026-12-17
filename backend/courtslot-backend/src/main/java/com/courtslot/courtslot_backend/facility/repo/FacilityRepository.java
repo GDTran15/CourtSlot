@@ -29,5 +29,6 @@ public interface FacilityRepository extends JpaRepository<Facility, UUID> {
 
 
     boolean existsByIdAndOwner_Id(UUID id, UUID ownerId);
-    
+
+    boolean existsByIdAndStatus(UUID id, FacilityStatus status);
 }

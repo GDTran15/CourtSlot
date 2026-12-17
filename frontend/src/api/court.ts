@@ -1,0 +1,20 @@
+import { auth } from './auth.ts'
+
+export type SportType = 'BADMINTON' | 'PICKLEBALL'
+export type CourtInput = {
+  name: string
+  number: number
+  sportType: SportType
+  pricePerHour: number
+}
+
+type Request = (url: string, options?: RequestInit) => Promise<Response>
+
+export async function createCourt(facilityId: string, input: CourtInput, request: Request = auth.request): Promise<void> {
+  // Only request fields belong in the body; facility comes from the selected row.
+  const { name, number, sportType, pricePerHour } = input
+  await request(`/api/v1/court/facility/${encodeURIComponent(facilityId)}`, {
+    method: 'POST', body: JSON.stringify({ name, number, sportType, pricePerHour }),
+  })
+  // Creation returns 201 with no body, so there is no response.json() here.
+}

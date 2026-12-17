@@ -304,6 +304,7 @@ test('edit respects canEdit and whitespace validation', async ({ page }) => {
   await expect(page.getByRole('row', { name: /Harbour Sports Centre 1 Harbour/ })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Edit Harbour Sports Centre', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Deactivate Harbour Sports Centre', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Add court to Harbour Sports Centre', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Edit Riverside Pickleball Club', exact: true }).click()
   await page.getByLabel('Facility name').fill('   ')
   await page.getByRole('button', { name: 'Save changes', exact: true }).click()
@@ -448,5 +449,129 @@ for (const statusCode of [403, 404, 500]) {
     if (statusCode === 404) await expect(page.getByRole('heading', { name: 'Your first facility starts here.' })).toBeVisible()
     else await expect(page.getByRole('button', { name: 'Deactivate Harbour Sports Centre', exact: true })).toBeVisible()
     expect(state.statusChanges).toHaveLength(1)
+  })
+}
+
+for (const mobile of [false, true]) {
+  test(`create court selects the facility and accepts empty 201 on ${mobile ? 'mobile' : 'desktop'}`, async ({ page }, testInfo) => {
+    if (mobile) await page.setViewportSize({ width: 390, height: 844 })
+    const state = await backend(page)
+    const writes: unknown[] = []
+    await page.route('**/api/v1/court/facility/*', async route => {
+      expect(route.request().url()).toContain('/court/facility/venue-1')
+      expect(route.request().headers().authorization).toMatch(/^Bearer /)
+      writes.push(route.request().postDataJSON())
+      await route.fulfill({ status: 201, headers: { Location: '/api/v1/court/new-court' } })
+    })
+    await signIn(page)
+    await page.getByRole('link', { name: 'Facilities', exact: true }).click()
+    const add = page.getByRole('button', { name: 'Add court to Riverside Pickleball Club', exact: true })
+    await add.click()
+    await expect(page.getByLabel('Court name', { exact: true })).toBeFocused()
+    await expect(page.getByRole('dialog')).toContainText('This facility is inactive')
+    await page.keyboard.press('Escape')
+    await expect(add).toBeFocused()
+    expect(writes).toHaveLength(0)
+    await add.click()
+    await page.getByLabel('Court name', { exact: true }).fill('Garden court')
+    await page.getByLabel('Court number', { exact: true }).fill('2')
+    await page.getByLabel('Sport', { exact: true }).selectOption('PICKLEBALL')
+    await page.getByLabel('Price per hour', { exact: true }).fill('0')
+    await page.screenshot({ path: testInfo.outputPath('create-court.png'), fullPage: true })
+    const readsBeforeSave = state.requests.filter(request => request === 'GET /api/v1/facility/owner/facilities').length
+    await page.getByRole('button', { name: 'Create court', exact: true }).click()
+    await expect(page.getByRole('dialog')).not.toBeVisible()
+    await expect(page.getByRole('status', { name: 'Facility notification' })).toContainText('Garden court has been added to Riverside Pickleball Club')
+    await expect(page.getByRole('heading', { name: 'My facilities', exact: true })).toBeFocused()
+    expect(writes).toEqual([{ name: 'Garden court', number: 2, sportType: 'PICKLEBALL', pricePerHour: 0 }])
+    expect(state.requests.filter(request => request === 'GET /api/v1/facility/owner/facilities')).toHaveLength(readsBeforeSave)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  })
+}
+
+test('court validation and server errors preserve the draft and use court-specific messages', async ({ page }) => {
+  await backend(page)
+  let calls = 0
+  await page.route('**/api/v1/court/facility/*', async route => {
+    calls++
+    await route.fulfill(calls === 1 ? { status: 409 } : { status: 400, json: { error: { name: 'Choose another court name' } } })
+  })
+  await signIn(page)
+  await page.getByRole('link', { name: 'Facilities', exact: true }).click()
+  await page.getByRole('button', { name: 'Add court to Harbour Sports Centre', exact: true }).click()
+  await page.getByLabel('Court name', { exact: true }).fill('   ')
+  await page.getByLabel('Court number', { exact: true }).fill('0')
+  await page.getByLabel('Price per hour', { exact: true }).fill('1.001')
+  await page.getByRole('button', { name: 'Create court', exact: true }).click()
+  await expect(page.getByText('Enter a court name of 1–255 characters.')).toBeVisible()
+  await expect(page.getByLabel('Court number', { exact: true })).toHaveAttribute('aria-invalid', 'true')
+  await expect(page.getByLabel('Price per hour', { exact: true })).toHaveAttribute('aria-invalid', 'true')
+  expect(calls).toBe(0)
+  await page.getByLabel('Court name', { exact: true }).fill('Morning court')
+  await page.getByLabel('Court number', { exact: true }).fill('1')
+  await page.getByLabel('Price per hour', { exact: true }).fill('25.50')
+  await page.getByRole('button', { name: 'Create court', exact: true }).click()
+  await expect(page.getByText('This court number is already used in this facility.')).toBeVisible()
+  await expect(page.getByLabel('Court name', { exact: true })).toHaveValue('Morning court')
+  await expect(page.getByLabel('Price per hour', { exact: true })).toHaveValue('25.50')
+  await page.getByLabel('Court number', { exact: true }).fill('2')
+  await page.getByRole('button', { name: 'Create court', exact: true }).click()
+  await expect(page.getByText('Choose another court name')).toBeVisible()
+  await expect(page.getByLabel('Court number', { exact: true })).toHaveValue('2')
+})
+
+test('pending court creation blocks duplicate submits and dismissal', async ({ page }) => {
+  await backend(page)
+  let calls = 0
+  let release!: () => void
+  const pending = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/api/v1/court/facility/*', async route => {
+    calls++
+    await pending
+    await route.fulfill({ status: 201 })
+  })
+  await signIn(page)
+  await page.getByRole('link', { name: 'Facilities', exact: true }).click()
+  await page.getByRole('button', { name: 'Add court to Harbour Sports Centre', exact: true }).click()
+  await page.getByLabel('Court name', { exact: true }).fill('Court 1')
+  await page.getByLabel('Court number', { exact: true }).fill('1')
+  await page.getByLabel('Price per hour', { exact: true }).fill('20')
+  await page.getByRole('button', { name: 'Create court', exact: true }).click()
+  try {
+    await expect(page.getByRole('button', { name: 'Creating…', exact: true })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled()
+    await expect(page.getByLabel('Sport', { exact: true })).toBeDisabled()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await page.getByRole('dialog').locator('form').dispatchEvent('submit')
+  } finally { release() }
+  await expect(page.getByRole('dialog')).not.toBeVisible()
+  expect(calls).toBe(1)
+})
+
+for (const code of [403, 404, 500, 0]) {
+  test(`court creation handles ${code} without retrying or claiming success`, async ({ page }) => {
+    await backend(page)
+    let calls = 0
+    await page.route('**/api/v1/court/facility/*', async route => {
+      calls++
+      if (code === 0) await route.abort('failed')
+      else await route.fulfill({ status: code })
+    })
+    await signIn(page)
+    await page.getByRole('link', { name: 'Facilities', exact: true }).click()
+    await page.getByRole('button', { name: 'Add court to Harbour Sports Centre', exact: true }).click()
+    await page.getByLabel('Court name', { exact: true }).fill('Court 1')
+    await page.getByLabel('Court number', { exact: true }).fill('1')
+    await page.getByLabel('Price per hour', { exact: true }).fill('20')
+    await page.getByRole('button', { name: 'Create court', exact: true }).click()
+    await expect(page.getByRole('alert')).toContainText(code === 403 ? 'permission' : code === 404 ? 'no longer exists' : 'may have been saved')
+    await expect(page.getByRole('button', { name: 'Create court', exact: true })).toBeDisabled()
+    await expect(page.getByLabel('Court name', { exact: true })).toHaveValue('Court 1')
+    await expect(page.getByRole('status', { name: 'Facility notification' })).toHaveCount(0)
+    if (code === 403 || code === 404) await page.getByRole('button', { name: 'Reload facilities' }).click()
+    else await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(page.getByRole('dialog')).not.toBeVisible()
+    expect(calls).toBe(1)
   })
 }

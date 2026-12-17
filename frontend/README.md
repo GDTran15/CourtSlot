@@ -68,6 +68,8 @@ Tài liệu: https://reactrouter.com/start/declarative/installation
 
 ## Owner workspace
 
+Owners can select **Add court** on a facility to create a court with a name, positive court number, sport (Badminton/Pickleball), and price per hour. The form sends `POST /api/v1/court/facility/{facilityId}` and accepts its empty 201 response. Zero prices are allowed; duplicate court numbers produce contextual feedback. Entries are preserved on failure and repeated submission is blocked while saving. Inactive facilities can also receive courts, with a notice that they remain hidden publicly. Court listing/editing/status management is not included in this create-only frontend. Read [the create-court walkthrough](docs/create-court-guide.md) to follow the implementation.
+
 Sign in with an existing backend account that has `ROLE_OWNER`. Registration creates a customer account; the frontend does not assign owner permissions.
 
 - `/owner`: owner overview, navigation, and the owner's recently added facilities, including inactive ones.

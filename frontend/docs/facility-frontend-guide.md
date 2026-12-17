@@ -33,7 +33,7 @@ The page owns the current page number, create-dialog state, and selected records
 The HTML-looking syntax is JSX. For example:
 
 ```tsx
-<FacilityList facilities={data.content} onEdit={openEditDialog} onChangeStatus={openStatusDialog} />
+<FacilityList facilities={data.content} onEdit={openEditDialog} onChangeStatus={openStatusDialog} onAddCourt={openCourtDialog} />
 ```
 
 `FacilityList` is a React component. `facilities` is a prop: data passed from a parent to a child, similar to passing an argument to a function. The braces mean “evaluate this JavaScript expression.”

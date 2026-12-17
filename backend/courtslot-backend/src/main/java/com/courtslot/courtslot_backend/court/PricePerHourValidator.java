@@ -13,6 +13,6 @@ public class PricePerHourValidator implements ConstraintValidator<PricePerHourVa
             return true;
         }
 
-        return value.compareTo(BigDecimal.ZERO) > 0;
+        return value.compareTo(BigDecimal.ZERO) >= 0;
     }
 }

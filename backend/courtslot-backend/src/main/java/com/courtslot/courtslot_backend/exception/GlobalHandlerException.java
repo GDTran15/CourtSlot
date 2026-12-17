@@ -50,6 +50,10 @@ public class GlobalHandlerException {
             if (cause instanceof ConstraintViolationException violation
                     && "23505".equals(violation.getSQLState())) {
                 String constraint = violation.getConstraintName();
+                if ("uq_facility_number".equalsIgnoreCase(constraint)) {
+                    return handleResourceAlreadyExistedException(new ResourceAlreadyExistedException(
+                            "A court with this number already exists in the facility"));
+                }
                 // PostgreSQL reports the constraint name; H2 reports its generated backing index.
                 if (constraint != null && (constraint.equalsIgnoreCase("uq_facilities_name_address")
                         || constraint.toLowerCase(Locale.ROOT).contains(".uq_facilities_name_address_index_"))) {

@@ -38,6 +38,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth ->
                         auth.requestMatchers("/api/v1/auth/me").authenticated()
                             .requestMatchers("/api/v1/auth/**").permitAll()
+                                .requestMatchers(HttpMethod.GET,"/api/v1/court/facility/{facilityId}").permitAll()
+                                .requestMatchers(HttpMethod.GET,"/api/v1/court/{id}").permitAll()
+                                .requestMatchers(HttpMethod.POST,"/api/v1/court/facility/{facilityId}").hasRole("OWNER")
                                 .requestMatchers("/api/v1/court/**").authenticated()
                                 .requestMatchers(HttpMethod.GET,"/api/v1/facility/{id}").permitAll()
                                 .requestMatchers(HttpMethod.GET,"/api/v1/facility").permitAll()
