@@ -27,4 +27,7 @@ public interface FacilityRepository extends JpaRepository<Facility, UUID> {
 
     Page<Facility> findAllByStatus(FacilityStatus status, Pageable pageable);
 
+
+    boolean existsByIdAndOwner_Id(UUID id, UUID ownerId);
+    
 }

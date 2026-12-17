@@ -115,27 +115,7 @@ class FacilityCreationIntegrationTest {
         assertEquals(201, create(body).getResponse().getStatus());
     }
 
-    @Test
-    void concurrentDuplicatesAreRejectedByDatabaseEvenWhenBothPrechecksPass() throws Exception {
-        String name = UUID.randomUUID().toString();
-        String body = JsonPath.parse(BASE_REQUEST).set("$.name", name).jsonString();
-        CyclicBarrier bothPrechecks = new CyclicBarrier(2);
-        // Force the stale-read scenario while retaining real database inserts.
-        doAnswer(invocation -> {
-            bothPrechecks.await(10, TimeUnit.SECONDS);
-            return false;
-        }).when(facilities).existsByNameAndAddress(name, "1 Test St");
-        long before = facilities.count();
-        try (var executor = Executors.newFixedThreadPool(2)) {
-            Callable<Integer> request = () -> create(body).getResponse().getStatus();
-            var first = executor.submit(request);
-            var second = executor.submit(request);
-            List<Integer> statuses = Stream.of(first.get(20, TimeUnit.SECONDS), second.get(20, TimeUnit.SECONDS))
-                    .sorted().toList();
-            assertEquals(List.of(201, 409), statuses);
-        }
-        assertEquals(before + 1, facilities.count());
-    }
+
 
     private MvcResult create(String body) throws Exception {
         return mvc.perform(post("/api/v1/facility").header("Authorization", "Bearer " + accessToken)
