@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { changeFacilityStatus } from '../../api/facilities'
 import type { Facility, FacilityStatus } from '../../api/facilities'
@@ -22,7 +22,8 @@ export default function FacilityStatusDialog({ facility, onClose, onChanged, onR
   const targetStatus: FacilityStatus = facility.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE'
   const action = targetStatus === 'INACTIVE' ? 'Deactivate' : 'Activate'
 
-  useEffect(() => {
+  // Keep dialog cleanup ahead of the page's post-save focus update.
+  useLayoutEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const element = dialog.current
     element?.showModal()

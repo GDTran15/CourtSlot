@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { createFacility, getFacilityChanges, updateFacility } from '../../api/facilities'
 import type { Facility, FacilityInput } from '../../api/facilities'
@@ -37,7 +37,8 @@ export default function FacilityFormDialog({ facility, onClose, onSaved, onReloa
   const changes = facility ? getFacilityChanges(facility, values) : null
   const unchanged = changes !== null && Object.keys(changes).length === 0
 
-  useEffect(() => {
+  // Close/restore focus during unmount, before the page focuses its heading after a save.
+  useLayoutEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const element = dialog.current
     element?.showModal()

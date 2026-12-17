@@ -1,4 +1,4 @@
-# Reading the facility frontend: F1, F2 and F3
+# Reading the facility frontend
 
 Start at `/owner/facilities`. F1 loads your facilities and displays their status. F2 adds a shared create/edit form. F3 adds activation/deactivation confirmations. You do not need to understand every file at once.
 
@@ -28,12 +28,12 @@ This is UI state, not database state. The backend remains the source of truth.
 
 ## 3. Read the page: pages/owner/FacilitiesPage.tsx
 
-The page owns the current page number and the create-dialog state. It calls the hook and decides what to display: a loading message, error with retry, empty state, or facility list.
+The page owns the current page number, create-dialog state, and selected records for editing or changing status. It calls the hook and decides what to display: a loading message, error with retry, empty state, or facility list.
 
 The HTML-looking syntax is JSX. For example:
 
 ```tsx
-<FacilityList facilities={data.content} />
+<FacilityList facilities={data.content} onEdit={openEditDialog} onChangeStatus={openStatusDialog} />
 ```
 
 `FacilityList` is a React component. `facilities` is a prop: data passed from a parent to a child, similar to passing an argument to a function. The braces mean “evaluate this JavaScript expression.”
@@ -137,6 +137,8 @@ Save is disabled when editing has no changes. Errors do not reset `values`:
 
 The native dialog opens with `showModal()` and focuses Facility name. Closing without saving returns focus to the Edit/Add button. After a successful save, list refresh removes the old row temporarily, so the page moves focus to its stable heading instead. A tall dialog can scroll; its fields and action buttons remain keyboard-accessible.
 
+Both dialogs use `useLayoutEffect` for opening and cleanup. Unlike the fetching hook's `useEffect`, this runs during React's DOM update before the next paint. Closing the dialog and restoring its opener must finish before the page's scheduled heading focus; otherwise late cleanup can steal focus after saving.
+
 ### Trace one complete edit
 
 1. Click Edit on a facility row/card.
@@ -166,3 +168,11 @@ The frontend never guesses whether bookings permit deactivation. Your backend ch
 A network/server failure can leave the result uncertain: the server might have committed before its response was lost. The dialog therefore asks you to reload before trying again. Separately, if PATCH succeeds but the following GET fails, the page keeps the success message and offers Try again for GET only. It does not repeat the successful PATCH.
 
 Learning exercise: follow `onChangeStatus` from the list to the page, then `onChanged` back from the dialog. These callback props let a child report an event while the parent owns page state. Find the browser tests that count status requests and prove a refresh retry does not send a second write.
+
+## F4: Verify what you read
+
+From `frontend`, run `npm test` for request/session contracts, `npm run build` for TypeScript and production bundling, `npm run lint` for static checks, and `npx playwright test --workers=1` for browser behavior. The browser suite uses API fixtures, including forbidden and conflicting responses. It verifies frontend behavior, not PostgreSQL rules or actual JWT/cookie delivery.
+
+In `tests/e2e/owner.spec.ts`, read the mobile keyboard scenario. It edits a facility on page 2, confirms a status change using the keyboard, checks focus inside the dialog, and verifies that both changes keep the current page. Compare its request assertions to the two API helpers.
+
+For a real-backend smoke check, use a disposable facility belonging to an existing local owner test account. Create it, edit its address, deactivate it, reactivate it, and reload the page to confirm persisted data. Check the browser Network panel for a changed-field edit payload and an empty 204 status response. Use existing controlled booking test data to check the 409 branch; do not create bookings on real customer records for this exercise. This smoke check has not been run here: no backend was listening on the default port 8080 during F4 verification.

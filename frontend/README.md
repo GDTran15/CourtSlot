@@ -84,6 +84,6 @@ The backend refresh cookie is Secure: use HTTPS for deployment and a browser-sup
 
 Run `npm run test:e2e` for desktop/mobile Playwright checks using Microsoft Edge. These tests mock the existing backend contracts; they do not verify a running database or real cookie delivery. `npm test` covers the API/session helpers, including refresh concurrency and logout races.
 
-Run `npx playwright test --workers=1` for the full browser suite. The edit-flow test is now enabled alongside tests for 422 timezone errors, 404 reload, blocked duplicate submission, keyboard dismissal/focus and refresh failure after a successful edit. These remain mocked-browser checks, not a real-backend end-to-end run.
+Run `npx playwright test --workers=1` for the full browser suite. It covers create/edit/status changes, 422 timezone and 409 booking conflicts, permission loss and missing records, blocked duplicate submission, keyboard dismissal/focus, mobile layouts, pagination preservation, and refresh failure after a successful write. These remain mocked-browser checks, not a real-backend end-to-end run. No backend was listening on the default port 8080 during F4 verification; the guide includes a real-backend smoke checklist for a disposable owner facility.
 
 
