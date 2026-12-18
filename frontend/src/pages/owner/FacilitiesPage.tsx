@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import Icon from '../../components/owner/Icon'
 import FacilityFormDialog from '../../components/owner/FacilityFormDialog'
 import FacilityStatusDialog from '../../components/owner/FacilityStatusDialog'
 import CreateCourtDialog from '../../components/owner/CreateCourtDialog'
+import ManageCourtsDialog from '../../components/owner/ManageCourtsDialog'
 import type { Facility, FacilityStatus } from '../../api/facilities'
 import FacilityList from '../../components/owner/FacilityList'
 import { useFacilityPage } from '../../components/owner/useFacilityPage'
@@ -16,9 +17,15 @@ export default function FacilitiesPage() {
   const [editing, setEditing] = useState<Facility | null>(null)
   const [changingStatus, setChangingStatus] = useState<Facility | null>(null)
   const [courtFacility, setCourtFacility] = useState<Facility | null>(null)
+  const [managingCourts, setManagingCourts] = useState<Facility | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const { data, loading, error, reload } = useFacilityPage(page, revision)
   const showCreate = params.get('create') === '1'
+
+  // Focus after React closes the dialog; an animation frame can run before that commit.
+  useEffect(() => {
+    if (success) heading.current?.focus()
+  }, [success])
 
   function openCreateDialog() {
     setCourtFacility(null)
@@ -43,6 +50,7 @@ export default function FacilitiesPage() {
     setChangingStatus(facility)
   }
   function closeDialog() {
+    setManagingCourts(null)
     setCourtFacility(null)
     setEditing(null)
     setChangingStatus(null)
@@ -140,7 +148,8 @@ export default function FacilitiesPage() {
           </div>
         ) : (
           <>
-            <FacilityList facilities={data.content} onEdit={openEditDialog} onChangeStatus={openStatusDialog} onAddCourt={openCourtDialog} />
+            <FacilityList facilities={data.content} onEdit={openEditDialog} onChangeStatus={openStatusDialog} onAddCourt={openCourtDialog}
+              onManageCourts={facility => { if (facility.canEdit) { closeDialog(); setSuccess(''); setManagingCourts(facility) } }} />
             <div className="owner-pagination">
               <p>Showing {data.page.number * data.page.size + 1}–{data.page.number * data.page.size + data.content.length} of {data.page.totalElements} facilities</p>
               <nav aria-label="Facility pages">
@@ -161,6 +170,7 @@ export default function FacilitiesPage() {
         onClose={closeDialog} onChanged={statusChanged} onReload={reloadFacilitiesFromDialog} />}
       {courtFacility && <CreateCourtDialog facility={courtFacility}
         onClose={closeDialog} onCreated={courtCreated} onReload={reloadFacilitiesFromDialog} />}
+      {managingCourts && <ManageCourtsDialog facility={managingCourts} onClose={closeDialog} />}
     </>
   )
 }

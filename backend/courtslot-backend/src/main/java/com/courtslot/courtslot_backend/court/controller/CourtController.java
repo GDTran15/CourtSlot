@@ -2,6 +2,7 @@ package com.courtslot.courtslot_backend.court.controller;
 
 import com.courtslot.courtslot_backend.court.dto.request.CourtRequest;
 import com.courtslot.courtslot_backend.court.dto.response.CourtResponse;
+import com.courtslot.courtslot_backend.court.dto.response.OwnerCourtResponse;
 import com.courtslot.courtslot_backend.court.service.CourtService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -41,6 +42,21 @@ public class CourtController {
     @GetMapping("/{id}")
     public ResponseEntity<CourtResponse> getCourt(@PathVariable UUID id) {
         return ResponseEntity.ok(courtService.findCourt(id));
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<CourtResponse> updateCourt(@Valid @RequestBody CourtRequest request,
+                                                     @AuthenticationPrincipal Jwt jwt,
+                                                     @PathVariable UUID id) {
+        UUID ownerId = UUID.fromString(jwt.getClaimAsString("user_id"));
+        return ResponseEntity.ok(courtService.updateCourt(request, ownerId, id));
+    }
+
+    @GetMapping("/owner/facility/{facilityId}")
+    public ResponseEntity<List<OwnerCourtResponse>> getOwnerCourts(
+            @PathVariable UUID facilityId, @AuthenticationPrincipal Jwt jwt) {
+        return ResponseEntity.ok(courtService.findOwnerCourts(facilityId,
+                UUID.fromString(jwt.getClaimAsString("user_id"))));
     }
 
 }

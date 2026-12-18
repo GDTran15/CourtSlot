@@ -1,6 +1,33 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createCourt } from '../src/api/court.ts'
+import { createCourt, updateCourt, listOwnerCourts } from '../src/api/court.ts'
+
+test('update sends only editable fields to the encoded court path', async () => {
+  await updateCourt('court/id', { name: 'New', number: 2, sportType: 'PICKLEBALL', pricePerHour: 0,
+    facilityId: 'ignored', ownerId: 'ignored', status: 'INACTIVE' }, async (url, options) => {
+    assert.equal(url, '/api/v1/court/court%2Fid')
+    assert.equal(options.method, 'PUT')
+    assert.deepEqual(JSON.parse(options.body), { name: 'New', number: 2, sportType: 'PICKLEBALL', pricePerHour: 0 })
+    return new Response('{}', { status: 200 })
+  })
+})
+
+test('owner list uses the protected path and retains editable fields', async () => {
+  const courts = [{ id: 'court', name: 'Court', number: 1, sportType: 'BADMINTON', pricePerHour: 20, status: 'INACTIVE' }]
+  assert.deepEqual(await listOwnerCourts('facility/id', async url => {
+    assert.equal(url, '/api/v1/court/owner/facility/facility%2Fid')
+    return Response.json(courts)
+  }), courts)
+})
+
+test('update failure propagates without automatic retry', async () => {
+  let calls = 0
+  await assert.rejects(updateCourt('id', { name: 'Court', number: 1, sportType: 'BADMINTON', pricePerHour: 0 }, async () => {
+    calls++
+    throw new Error('network')
+  }), /network/)
+  assert.equal(calls, 1)
+})
 
 test('court creation encodes the facility ID, allowlists fields and accepts an empty 201', async () => {
   let calls = 0

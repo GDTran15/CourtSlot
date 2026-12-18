@@ -2,6 +2,7 @@ package com.courtslot.courtslot_backend.court.service;
 
 import com.courtslot.courtslot_backend.court.dto.request.CourtRequest;
 import com.courtslot.courtslot_backend.court.dto.response.CourtResponse;
+import com.courtslot.courtslot_backend.court.dto.response.OwnerCourtResponse;
 import jakarta.validation.Valid;
 
 import java.util.List;
@@ -13,4 +14,8 @@ public interface CourtService {
     List<CourtResponse> findFacilityCourts(UUID facilityId);
 
     CourtResponse findCourt(UUID id);
+
+    CourtResponse updateCourt(@Valid CourtRequest request, UUID ownerId, UUID id);
+
+    List<OwnerCourtResponse> findOwnerCourts(UUID facilityId, UUID ownerId);
 }

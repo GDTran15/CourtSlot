@@ -575,3 +575,89 @@ for (const code of [403, 404, 500, 0]) {
     expect(calls).toBe(1)
   })
 }
+
+async function courtEditing(page: Page) {
+  await backend(page)
+  const court = { id: 'court-1', name: 'Old court', number: 1, sportType: 'BADMINTON', pricePerHour: 20, status: 'INACTIVE' }
+  await page.route('**/api/v1/court/owner/facility/*', route => route.fulfill({ json: [court] }))
+  await signIn(page)
+  await page.getByRole('link', { name: 'Facilities', exact: true }).click()
+  await page.getByRole('button', { name: 'Manage courts at Riverside Pickleball Club', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit court Old court', exact: true }).click()
+  return court
+}
+
+for (const mobile of [false, true]) {
+  test(`court update prefill, validation, save and refresh ${mobile ? 'mobile' : 'desktop'}`, async ({ page }, testInfo) => {
+    if (mobile) await page.setViewportSize({ width: 390, height: 844 })
+    const court = await courtEditing(page)
+    let calls = 0
+    await page.route('**/api/v1/court/court-1', async route => {
+      calls++
+      expect(route.request().method()).toBe('PUT')
+      expect(route.request().headers().authorization).toMatch(/^Bearer /)
+      const input = route.request().postDataJSON()
+      expect(input).toEqual({ name: 'New court', number: 1, sportType: 'PICKLEBALL', pricePerHour: 0 })
+      Object.assign(court, input)
+      await route.fulfill({ json: { id: court.id, name: court.name, number: court.number, price: 0 } })
+    })
+    await expect(page.getByLabel('Court name', { exact: true })).toHaveValue('Old court')
+    await expect(page.getByLabel('Price per hour', { exact: true })).toHaveValue('20')
+    await expect(page.getByLabel('Sport', { exact: true })).toHaveValue('BADMINTON')
+    await page.getByLabel('Court name', { exact: true }).fill('New court')
+    await page.getByLabel('Price per hour', { exact: true }).fill('-1')
+    await page.getByRole('button', { name: 'Save changes', exact: true }).click()
+    await expect(page.getByRole('alert')).toContainText('highlighted')
+    expect(calls).toBe(0)
+    await page.getByLabel('Price per hour', { exact: true }).fill('0')
+    await page.getByLabel('Sport', { exact: true }).selectOption('PICKLEBALL')
+    await page.screenshot({ path: testInfo.outputPath('court-edit.png'), fullPage: true })
+    await page.getByRole('button', { name: 'Save changes', exact: true }).click()
+    await expect(page.getByRole('status').filter({ hasText: 'New court has been updated' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Edit court New court', exact: true })).toBeVisible()
+    expect(calls).toBe(1)
+  })
+}
+
+for (const code of [400, 403, 404, 409, 500, 0]) {
+  test(`court update handles ${code} and preserves the draft`, async ({ page }) => {
+    await courtEditing(page)
+    let calls = 0
+    await page.route('**/api/v1/court/court-1', async route => {
+      calls++
+      if (code === 0) return route.abort('failed')
+      await route.fulfill({ status: code, json: code === 400 ? { error: { pricePerHour: 'Invalid price' } } : {} })
+    })
+    await page.getByLabel('Court name', { exact: true }).fill('Draft court')
+    await page.getByRole('button', { name: 'Save changes', exact: true }).click()
+    await expect(page.getByRole('alert')).toBeVisible()
+    await expect(page.getByLabel('Court name', { exact: true })).toHaveValue('Draft court')
+    if ([403, 404, 500, 0].includes(code)) await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toBeDisabled()
+    if (code === 400) await expect(page.getByText('Invalid price', { exact: true })).toBeVisible()
+    if (code === 409) await expect(page.getByText('This court number is already used in this facility.', { exact: true })).toBeVisible()
+    expect(calls).toBe(1)
+  })
+}
+
+test('court update blocks duplicate submissions and Escape while saving, then restores focus on cancel', async ({ page }) => {
+  await courtEditing(page)
+  let release!: () => void
+  const pending = new Promise<void>(resolve => { release = resolve })
+  let calls = 0
+  await page.route('**/api/v1/court/court-1', async route => {
+    calls++
+    await pending
+    await route.fulfill({ status: 409 })
+  })
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click()
+  try {
+    await expect(page.getByRole('button', { name: /Saving/, exact: true })).toBeDisabled()
+    await page.keyboard.press('Escape')
+    await expect(page.getByLabel('Court name', { exact: true })).toBeVisible()
+    await page.getByLabel('Court name', { exact: true }).locator('..').locator('..').dispatchEvent('submit')
+  } finally { release() }
+  await expect(page.getByRole('alert')).toBeVisible()
+  expect(calls).toBe(1)
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Edit court Old court', exact: true })).toBeFocused()
+})

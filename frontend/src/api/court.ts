@@ -10,6 +10,20 @@ export type CourtInput = {
 
 type Request = (url: string, options?: RequestInit) => Promise<Response>
 
+export type OwnerCourt = CourtInput & { id: string; status: 'ACTIVE' | 'INACTIVE' }
+
+export async function listOwnerCourts(facilityId: string, request: Request = auth.request): Promise<OwnerCourt[]> {
+  const response = await request(`/api/v1/court/owner/facility/${encodeURIComponent(facilityId)}`)
+  return response.json()
+}
+
+export async function updateCourt(id: string, input: CourtInput, request: Request = auth.request): Promise<void> {
+  const { name, number, sportType, pricePerHour } = input
+  await request(`/api/v1/court/${encodeURIComponent(id)}`, {
+    method: 'PUT', body: JSON.stringify({ name, number, sportType, pricePerHour }),
+  })
+}
+
 export async function createCourt(facilityId: string, input: CourtInput, request: Request = auth.request): Promise<void> {
   // Only request fields belong in the body; facility comes from the selected row.
   const { name, number, sportType, pricePerHour } = input

@@ -1,27 +1,28 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { createCourt } from '../../api/court'
-import type { SportType } from '../../api/court'
+import { createCourt, updateCourt } from '../../api/court'
+import type { SportType, OwnerCourt } from '../../api/court'
 import type { Facility } from '../../api/facilities'
 import { ApiError } from '../../api/http'
 import Icon from './Icon'
 
 type Props = {
   facility: Facility
+  court?: OwnerCourt
   onClose: () => void
   onCreated: (name: string) => void
   onReload: () => void
 }
 
-export default function CreateCourtDialog({ facility, onClose, onCreated, onReload }: Props) {
+export default function CreateCourtDialog({ facility, court, onClose, onCreated, onReload }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const nameInput = useRef<HTMLInputElement>(null)
   const submitting = useRef(false)
   // Input values stay strings so clearing a numeric input does not turn it into zero.
-  const [name, setName] = useState('')
-  const [number, setNumber] = useState('')
-  const [sportType, setSportType] = useState<SportType>('BADMINTON')
-  const [price, setPrice] = useState('')
+  const [name, setName] = useState(court?.name ?? '')
+  const [number, setNumber] = useState(court ? String(court.number) : '')
+  const [sportType, setSportType] = useState<SportType>(court?.sportType ?? 'BADMINTON')
+  const [price, setPrice] = useState(court ? String(court.pricePerHour) : '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [fields, setFields] = useState<Record<string, string>>({})
@@ -60,7 +61,9 @@ export default function CreateCourtDialog({ facility, onClose, onCreated, onRelo
     submitting.current = true
     setSaving(true)
     try {
-      await createCourt(facility.id, { name: name.trim(), number: Number(number), sportType, pricePerHour: Number(price) })
+      const input = { name: name.trim(), number: Number(number), sportType, pricePerHour: Number(price) }
+      if (court) await updateCourt(court.id, input)
+      else await createCourt(facility.id, input)
     } catch (failure) {
       if (failure instanceof ApiError) {
         setFields(failure.fields)
@@ -69,17 +72,17 @@ export default function CreateCourtDialog({ facility, onClose, onCreated, onRelo
           setError('Choose a different court number. Your entries have been kept.')
         } else if (failure.status === 403 || failure.status === 404) {
           setReloadRequired(true)
-          setError(failure.status === 403 ? 'You no longer have permission to add courts here. Reload your facilities.'
-            : 'This facility no longer exists. Reload your facilities.')
+          setError(failure.status === 403 ? 'You no longer have permission to manage courts here. Reload your facilities.'
+            : 'This court or facility no longer exists. Reload your facilities.')
         } else if (failure.status !== 0 && failure.status < 500) {
           setError(failure.message)
         } else {
           setUncertain(true)
-          setError('We could not confirm creation. The court may have been saved. Check existing courts before creating it again.')
+          setError(court ? 'We could not confirm the update. Close this form and reload courts to check the saved values.' : 'We could not confirm creation. The court may have been saved. Check existing courts before creating it again.')
         }
       } else {
         setUncertain(true)
-        setError('We could not confirm creation. The court may have been saved. Check existing courts before creating it again.')
+        setError(court ? 'We could not confirm the update. Close this form and reload courts to check the saved values.' : 'We could not confirm creation. The court may have been saved. Check existing courts before creating it again.')
       }
       return
     } finally {
@@ -96,8 +99,8 @@ export default function CreateCourtDialog({ facility, onClose, onCreated, onRelo
         <span className="owner-symbol"><Icon name="facility" size={25} /></span>
         <button type="button" className="owner-icon-button" onClick={onClose} disabled={saving} aria-label="Close court form"><Icon name="close" /></button>
       </div>
-      <h2 id="create-court-title">Add a court</h2>
-      <p id="create-court-description" className="owner-dialog-intro tw:break-words">Create a court at <strong>{facility.name}</strong>. All fields are required.</p>
+      <h2 id="create-court-title">{court ? 'Edit court' : 'Add a court'}</h2>
+      <p id="create-court-description" className="owner-dialog-intro tw:break-words">{court ? 'Update court details at' : 'Create a court at'} <strong>{facility.name}</strong>. All fields are required.</p>
       {facility.status === 'INACTIVE' && <p className="owner-form-note">This facility is inactive. Its courts will not appear publicly until it is activated.</p>}
       <form onSubmit={submit} noValidate aria-busy={saving}>
         <div className="owner-form-field">
@@ -135,7 +138,7 @@ export default function CreateCourtDialog({ facility, onClose, onCreated, onRelo
         {reloadRequired && <button type="button" className="owner-button owner-button-outline" onClick={onReload}>Reload facilities</button>}
         <div className="owner-dialog-actions">
           <button type="button" className="owner-button owner-button-outline" onClick={onClose} disabled={saving}>Cancel</button>
-          <button type="submit" className="owner-button" disabled={saving || reloadRequired || uncertain || !facility.canEdit}>{saving ? 'Creating…' : 'Create court'}</button>
+          <button type="submit" className="owner-button" disabled={saving || reloadRequired || uncertain || !facility.canEdit}>{saving ? (court ? 'Saving…' : 'Creating…') : (court ? 'Save changes' : 'Create court')}</button>
         </div>
       </form>
     </dialog>

@@ -7,10 +7,11 @@ type FacilityListProps = {
   onEdit: (facility: Facility) => void
   onChangeStatus: (facility: Facility) => void
   onAddCourt: (facility: Facility) => void
+  onManageCourts: (facility: Facility) => void
 }
 
 // Presentation only: the page/hook own fetching, pagination and errors.
-export default function FacilityList({ facilities, onEdit, onChangeStatus, onAddCourt }: FacilityListProps) {
+export default function FacilityList({ facilities, onEdit, onChangeStatus, onAddCourt, onManageCourts }: FacilityListProps) {
   return (
     <>
       <div className="tw:hidden tw:md:block">
@@ -44,6 +45,8 @@ export default function FacilityList({ facilities, onEdit, onChangeStatus, onAdd
                 <td className="tw:px-3 tw:py-5">
                   {facility.canEdit && <div className="tw:flex tw:flex-wrap tw:gap-2">
                     <button type="button" className="owner-page-button tw:min-h-11"
+                      aria-label={`Manage courts at ${facility.name}`} onClick={() => onManageCourts(facility)}>Manage courts</button>
+                    <button type="button" className="owner-page-button tw:min-h-11"
                       aria-label={`Add court to ${facility.name}`} onClick={() => onAddCourt(facility)}>Add court</button>
                     <button type="button" className="owner-page-button tw:min-h-11"
                       aria-label={`Edit ${facility.name}`} onClick={() => onEdit(facility)}>Edit</button>
@@ -72,6 +75,8 @@ export default function FacilityList({ facilities, onEdit, onChangeStatus, onAdd
               <dd className="tw:m-0 tw:break-words tw:text-right">{facility.timezone}</dd>
             </dl>
             {facility.canEdit && <div className="tw:mt-4 tw:flex tw:flex-wrap tw:gap-2">
+              <button type="button" className="owner-button owner-button-outline tw:flex-1"
+                aria-label={`Manage courts at ${facility.name}`} onClick={() => onManageCourts(facility)}>Manage courts</button>
               <button type="button" className="owner-button owner-button-outline tw:flex-1"
                 aria-label={`Add court to ${facility.name}`} onClick={() => onAddCourt(facility)}>Add court</button>
               <button type="button" className="owner-button owner-button-outline tw:flex-1"
