@@ -18,6 +18,13 @@ import java.util.Locale;
 @RestControllerAdvice
 public class GlobalHandlerException {
 
+    @ExceptionHandler(CourtInactiveException.class)
+    public ResponseEntity<ProblemDetail> handleCourtInactive(CourtInactiveException ex) {
+        // Public detail hides inactive courts and facilities just like missing courts.
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Court not found"));
+    }
+
     @ExceptionHandler(CourtDeactivationNotAllowedException.class)
     public ResponseEntity<ProblemDetail> handleCourtDeactivationNotAllowed(CourtDeactivationNotAllowedException ex) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());

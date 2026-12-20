@@ -205,13 +205,20 @@ class CourtPostgresTest {
         mvc.perform(get("/api/v1/court/facility/{id}", facility.getId()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
         jdbc.update("update courts set status = 'INACTIVE' where facility_id = ?", facility.getId());
-        mvc.perform(get(URI.create(location))).andExpect(status().isNotFound());
+        mvc.perform(get(URI.create(location))).andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.detail").value("Court not found"));
         mvc.perform(get("/api/v1/court/facility/{id}", facility.getId()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
         jdbc.update("update courts set status = 'ACTIVE' where facility_id = ?", facility.getId());
         jdbc.update("update facilities set status = 'INACTIVE' where id = ?", facility.getId());
-        mvc.perform(get(URI.create(location))).andExpect(status().isNotFound());
-        mvc.perform(get("/api/v1/court/{id}", UUID.randomUUID())).andExpect(status().isNotFound());
+        mvc.perform(get(URI.create(location))).andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.detail").value("Court not found"));
+        mvc.perform(get("/api/v1/court/{id}", UUID.randomUUID())).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Court not found"));
     }
 
     @Test
