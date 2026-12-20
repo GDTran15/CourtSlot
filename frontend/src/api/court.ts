@@ -12,6 +12,13 @@ type Request = (url: string, options?: RequestInit) => Promise<Response>
 
 export type OwnerCourt = CourtInput & { id: string; status: 'ACTIVE' | 'INACTIVE' }
 
+export async function changeCourtStatus(id: string, status: OwnerCourt['status'], request: Request = auth.request): Promise<void> {
+  await request(`/api/v1/court/${encodeURIComponent(id)}/status`, {
+    method: 'PATCH', body: JSON.stringify({ status }),
+  })
+  // CourtResponse does not contain status; the owner list is refreshed after success.
+}
+
 export async function listOwnerCourts(facilityId: string, request: Request = auth.request): Promise<OwnerCourt[]> {
   const response = await request(`/api/v1/court/owner/facility/${encodeURIComponent(facilityId)}`)
   return response.json()

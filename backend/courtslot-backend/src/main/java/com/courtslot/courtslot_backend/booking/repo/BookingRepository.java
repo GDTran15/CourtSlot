@@ -2,6 +2,7 @@ package com.courtslot.courtslot_backend.booking.repo;
 
 import com.courtslot.courtslot_backend.booking.model.Booking;
 import com.courtslot.courtslot_backend.booking.model.BookingStatus;
+import com.courtslot.courtslot_backend.court.model.Court;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -27,4 +28,19 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
             @Param("bookingStatus") BookingStatus bookingStatus,
             @Param("now") Instant now
     );
+
+    @Query("""
+    SELECT CASE WHEN COUNT(b) > 0 THEN true ELSE false END
+    FROM Booking b
+    JOIN b.court c
+    WHERE c.id = :courtId
+      AND b.status = :bookingStatus
+      AND b.endsAt > :now
+    """)
+    boolean existsUnfinishedBookingByCourt(
+            @Param("courtId") UUID courtId,
+            @Param("bookingStatus") BookingStatus bookingStatus,
+            @Param("now") Instant now
+    );
+
 }

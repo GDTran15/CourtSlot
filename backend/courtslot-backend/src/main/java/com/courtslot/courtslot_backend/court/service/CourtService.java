@@ -1,5 +1,6 @@
 package com.courtslot.courtslot_backend.court.service;
 
+import com.courtslot.courtslot_backend.court.dto.request.CourtChangeStatusRequest;
 import com.courtslot.courtslot_backend.court.dto.request.CourtRequest;
 import com.courtslot.courtslot_backend.court.dto.response.CourtResponse;
 import com.courtslot.courtslot_backend.court.dto.response.OwnerCourtResponse;
@@ -18,4 +19,6 @@ public interface CourtService {
     CourtResponse updateCourt(@Valid CourtRequest request, UUID ownerId, UUID id);
 
     List<OwnerCourtResponse> findOwnerCourts(UUID facilityId, UUID ownerId);
+
+    CourtResponse changeStatus(@Valid CourtChangeStatusRequest request, UUID id, UUID ownerId);
 }

@@ -7,6 +7,7 @@ import OwnerHomePage from './pages/owner/OwnerHomePage'
 import FacilitiesPage from './pages/owner/FacilitiesPage'
 import LoginPage from './pages/LoginPage'
 import SignUpPage from './pages/SignUpPage'
+import BookingPage from './pages/BookingPage'
 
 export default function App() {
   useEffect(() => { void auth.initialize() }, [])
@@ -15,6 +16,7 @@ export default function App() {
       <Route path="/" element={<HomePage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignUpPage />} />
+      <Route path='/booking' element={<BookingPage/>}/>
       <Route path="/owner" element={<OwnerLayout />}>
         <Route index element={<OwnerHomePage />} />
         <Route path="facilities" element={<FacilitiesPage />} />

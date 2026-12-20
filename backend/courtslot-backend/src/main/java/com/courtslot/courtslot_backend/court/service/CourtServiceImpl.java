@@ -1,17 +1,22 @@
 package com.courtslot.courtslot_backend.court.service;
 
+import com.courtslot.courtslot_backend.booking.model.BookingStatus;
+import com.courtslot.courtslot_backend.booking.repo.BookingRepository;
+import com.courtslot.courtslot_backend.court.dto.request.CourtChangeStatusRequest;
 import com.courtslot.courtslot_backend.court.dto.request.CourtRequest;
 import com.courtslot.courtslot_backend.court.dto.response.CourtResponse;
+import com.courtslot.courtslot_backend.court.dto.response.OwnerCourtResponse;
 import com.courtslot.courtslot_backend.court.model.Court;
 import com.courtslot.courtslot_backend.court.model.CourtStatus;
 import com.courtslot.courtslot_backend.court.repo.CourtRepository;
+import com.courtslot.courtslot_backend.exception.CourtInactiveException;
+import com.courtslot.courtslot_backend.exception.CourtDeactivationNotAllowedException;
 import com.courtslot.courtslot_backend.exception.FacilityInactiveException;
 import com.courtslot.courtslot_backend.exception.ResourceAlreadyExistedException;
-import com.courtslot.courtslot_backend.facility.FacilityStatus;
-import com.courtslot.courtslot_backend.facility.repo.FacilityRepository;
-import com.courtslot.courtslot_backend.court.dto.response.OwnerCourtResponse;
 import com.courtslot.courtslot_backend.exception.ResourceNotFoundException;
+import com.courtslot.courtslot_backend.facility.FacilityStatus;
 import com.courtslot.courtslot_backend.facility.model.Facility;
+import com.courtslot.courtslot_backend.facility.repo.FacilityRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -20,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Clock;
 import java.util.List;
 import java.util.UUID;
 
@@ -34,6 +40,10 @@ public class CourtServiceImpl implements CourtService{
     private final CourtRepository courtRepository;
 
     private final CourtMapper courtMapper;
+
+    private final BookingRepository bookingRepository;
+
+    private final Clock clock;
 
     @Override
     @Transactional
@@ -80,8 +90,37 @@ public class CourtServiceImpl implements CourtService{
     @Override
     @Transactional
     @PreAuthorize("hasRole('OWNER')")
+    public CourtResponse changeStatus(CourtChangeStatusRequest request, UUID id, UUID ownerId) {
+        UUID facilityId = courtRepository.findFacilityIdById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Court " + id + " not found"));
+        Facility facility = facilityRepository.findByIdForUpdate(facilityId)
+                .orElseThrow(() -> new ResourceNotFoundException("Facility not found"));
+        if (!facility.getOwner().getId().equals(ownerId)) {
+            throw new AccessDeniedException("Only the owner of this court can change its status");
+        }
+        Court court = courtRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Court " + id + " not found"));
+        if (!court.getFacility().getId().equals(facilityId)) {
+            throw new AccessDeniedException("Court facility has changed");
+        }
+
+        if (request.status() == CourtStatus.INACTIVE
+                && bookingRepository.existsUnfinishedBookingByCourt(id, BookingStatus.CONFIRMED, clock.instant())) {
+            throw new CourtDeactivationNotAllowedException(
+                    "Cannot deactivate a court with confirmed bookings that have not ended");
+        }
+        if (court.getStatus() != request.status()) {
+            court.setStatus(request.status());
+            courtRepository.flush();
+        }
+        return courtMapper.toResponse(court);
+    }
+
+
+    @Override
+    @Transactional
+    @PreAuthorize("hasRole('OWNER')")
     public UUID createCourt(CourtRequest courtRequest, UUID ownerId, UUID facilityId) {
-        // All court writers acquire the parent facility lock first.
         var facility = facilityRepository.findByIdForUpdate(facilityId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Facility not found"));
         if (!facility.getOwner().getId().equals(ownerId)) {
@@ -101,7 +140,7 @@ public class CourtServiceImpl implements CourtService{
     @Transactional(readOnly = true)
     public List<CourtResponse> findFacilityCourts(UUID facilityId) {
         var facility = facilityRepository.findById(facilityId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Facility not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Facility not found"));
         if (facility.getStatus() != FacilityStatus.ACTIVE){
             throw new FacilityInactiveException("Facility is currently inactive");
         }
@@ -114,9 +153,9 @@ public class CourtServiceImpl implements CourtService{
     @Transactional(readOnly = true)
     public CourtResponse findCourt(UUID id) {
         var court = courtRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Court not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Court not found"));
         if (court.getStatus() != CourtStatus.ACTIVE || court.getFacility().getStatus() != FacilityStatus.ACTIVE) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Court not found");
+            throw new CourtInactiveException("Court in active");
         }
         return courtMapper.toResponse(court);
     }

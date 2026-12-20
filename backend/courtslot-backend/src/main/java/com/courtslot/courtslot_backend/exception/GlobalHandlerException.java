@@ -18,6 +18,13 @@ import java.util.Locale;
 @RestControllerAdvice
 public class GlobalHandlerException {
 
+    @ExceptionHandler(CourtDeactivationNotAllowedException.class)
+    public ResponseEntity<ProblemDetail> handleCourtDeactivationNotAllowed(CourtDeactivationNotAllowedException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        problem.setTitle("Court deactivation not allowed");
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
+    }
+
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ProblemDetail> handleNotFound(ResourceNotFoundException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)

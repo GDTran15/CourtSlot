@@ -4,11 +4,15 @@ import type { OwnerCourt } from '../../api/court'
 import type { Facility } from '../../api/facilities'
 import { ApiError } from '../../api/http'
 import CreateCourtDialog from './CreateCourtDialog'
+import CourtStatusDialog from './CourtStatusDialog'
 
 export default function ManageCourtsDialog({ facility, onClose }: { facility: Facility; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const focusAfterReload = useRef(false)
   const [courts, setCourts] = useState<OwnerCourt[]>([])
   const [editing, setEditing] = useState<OwnerCourt | null>(null)
+  const [changingStatus, setChangingStatus] = useState<OwnerCourt | null>(null)
   const [revision, setRevision] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -20,6 +24,13 @@ export default function ManageCourtsDialog({ facility, onClose }: { facility: Fa
     element?.showModal()
     return () => { element?.close(); if (opener?.isConnected) opener.focus() }
   }, [])
+
+  useEffect(() => {
+    if (focusAfterReload.current) {
+      heading.current?.focus()
+      focusAfterReload.current = false
+    }
+  }, [revision])
 
   useEffect(() => {
     let active = true
@@ -36,6 +47,8 @@ export default function ManageCourtsDialog({ facility, onClose }: { facility: Fa
   }, [facility.id, revision])
 
   function reload() {
+    focusAfterReload.current = true
+    setChangingStatus(null)
     setEditing(null)
     setLoading(true)
     setError('')
@@ -45,7 +58,7 @@ export default function ManageCourtsDialog({ facility, onClose }: { facility: Fa
   return <>
     <dialog ref={dialog} className="owner-dialog" aria-labelledby="manage-courts-title"
       onCancel={event => { event.preventDefault(); onClose() }}>
-      <h2 id="manage-courts-title">Courts at {facility.name}</h2>
+      <h2 ref={heading} tabIndex={-1} id="manage-courts-title">Courts at {facility.name}</h2>
       <p className="owner-dialog-intro">Manage your active and inactive courts.</p>
       {success && <p role="status" className="owner-success">{success}</p>}
       {loading && <p role="status">Loading courts…</p>}
@@ -57,8 +70,15 @@ export default function ManageCourtsDialog({ facility, onClose }: { facility: Fa
               <p>#{court.number} · {court.sportType === 'BADMINTON' ? 'Badminton' : 'Pickleball'} · {court.status === 'ACTIVE' ? 'Active' : 'Inactive'}</p>
               <p>Price per hour: {court.pricePerHour}</p>
             </div>
-            {facility.canEdit && <button className="owner-button owner-button-outline" aria-label={`Edit court ${court.name}`}
-              onClick={() => { setSuccess(''); setEditing(court) }}>Edit court</button>}
+            {facility.canEdit && <div className="tw:flex tw:flex-wrap tw:gap-2">
+              <button type="button" className="owner-button owner-button-outline" aria-label={`Edit court ${court.name}`}
+                onClick={() => { setSuccess(''); setEditing(court) }}>Edit court</button>
+              <button type="button" className="owner-button owner-button-outline"
+                aria-label={`${court.status === 'ACTIVE' ? 'Deactivate' : 'Activate'} court ${court.name}`}
+                onClick={() => { setSuccess(''); setChangingStatus(court) }}>
+                {court.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
+              </button>
+            </div>}
           </li>)}
         </ul>)}
       <div className="owner-dialog-actions">
@@ -69,5 +89,11 @@ export default function ManageCourtsDialog({ facility, onClose }: { facility: Fa
     {editing && <CreateCourtDialog key={editing.id} facility={facility} court={editing}
       onClose={() => setEditing(null)} onReload={reload}
       onCreated={name => { setSuccess(`${name} has been updated.`); reload() }} />}
+    {changingStatus && <CourtStatusDialog court={changingStatus} facility={facility}
+      onClose={() => setChangingStatus(null)} onReload={reload}
+      onChanged={(name, status) => {
+        setSuccess(`${name} has been ${status === 'ACTIVE' ? 'activated' : 'deactivated'}.`)
+        reload()
+      }} />}
   </>
 }

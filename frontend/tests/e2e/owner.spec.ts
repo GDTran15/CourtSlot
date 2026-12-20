@@ -661,3 +661,132 @@ test('court update blocks duplicate submissions and Escape while saving, then re
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Edit court Old court', exact: true })).toBeFocused()
 })
+
+async function courtStatusBackend(page: Page) {
+  const facilities = await backend(page)
+  const state = { court: { id: 'status-court', name: 'Garden court', number: 1, sportType: 'BADMINTON', pricePerHour: 20, status: 'ACTIVE' },
+    writes: [] as unknown[], error: -1, failList: false, reads: 0 }
+  await page.route('**/api/v1/court/owner/facility/*', async route => {
+    state.reads++
+    await route.fulfill(state.failList ? { status: 500 } : { json: [state.court] })
+  })
+  await page.route('**/api/v1/court/status-court/status', async route => {
+    expect(route.request().method()).toBe('PATCH')
+    expect(route.request().headers().authorization).toMatch(/^Bearer /)
+    const input = route.request().postDataJSON()
+    expect(Object.keys(input)).toEqual(['status'])
+    state.writes.push(input)
+    if (state.error === 0) return route.abort('failed')
+    if (state.error > 0) return route.fulfill({ status: state.error })
+    state.court.status = input.status
+    await route.fulfill({ json: { id: state.court.id, name: state.court.name, number: 1, price: 20 } })
+  })
+  return { state, facilities }
+}
+
+async function openCourtManager(page: Page) {
+  await signIn(page)
+  await page.getByRole('link', { name: 'Facilities', exact: true }).click()
+  await page.getByRole('button', { name: 'Manage courts at Riverside Pickleball Club', exact: true }).click()
+}
+
+for (const mobile of [false, true]) {
+  test(`court status confirms both transitions and restores focus on ${mobile ? 'mobile' : 'desktop'}`, async ({ page }, testInfo) => {
+    if (mobile) await page.setViewportSize({ width: 390, height: 844 })
+    const { state } = await courtStatusBackend(page)
+    await openCourtManager(page)
+    const deactivate = page.getByRole('button', { name: 'Deactivate court Garden court', exact: true })
+    await deactivate.click()
+    const initialReads = state.reads
+    const confirmation = page.getByRole('dialog', { name: 'Deactivate court?', exact: true })
+    await expect(confirmation).toContainText('Confirmed bookings that have not ended')
+    await expect(confirmation.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(deactivate).toBeFocused()
+    expect(state.writes).toHaveLength(0)
+    await deactivate.click()
+    await page.screenshot({ path: testInfo.outputPath('court-status.png'), fullPage: true })
+    await confirmation.getByRole('button', { name: 'Deactivate court', exact: true }).click()
+    await expect(page.getByRole('status').filter({ hasText: 'Garden court has been deactivated' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Courts at Riverside Pickleball Club', exact: true })).toBeFocused()
+    await page.getByRole('button', { name: 'Activate court Garden court', exact: true }).click()
+    const activate = page.getByRole('dialog', { name: 'Activate court?', exact: true })
+    await expect(activate).toContainText('Activating this court will not activate the facility')
+    await activate.getByRole('button', { name: 'Activate court', exact: true }).click()
+    await expect(deactivate).toBeVisible()
+    expect(state.writes).toEqual([{ status: 'INACTIVE' }, { status: 'ACTIVE' }])
+    expect(state.reads).toBe(initialReads + 2)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  })
+}
+
+for (const code of [400, 403, 404, 409, 500, 0]) {
+  test(`court status ${code} preserves state and reload only reads`, async ({ page }) => {
+    const { state } = await courtStatusBackend(page)
+    state.error = code
+    await openCourtManager(page)
+    await page.getByRole('button', { name: 'Deactivate court Garden court', exact: true }).click()
+    const initialReads = state.reads
+    const confirmation = page.getByRole('dialog', { name: 'Deactivate court?', exact: true })
+    await confirmation.getByRole('button', { name: 'Deactivate court', exact: true }).click()
+    await expect(confirmation.getByRole('alert')).toContainText(code === 409 ? 'confirmed bookings' : code === 403 ? 'permission'
+      : code === 404 ? 'no longer available' : code === 400 ? 'rejected' : 'could not confirm')
+    await expect(confirmation.getByRole('button', { name: 'Deactivate court', exact: true })).toBeDisabled()
+    expect(state.court.status).toBe('ACTIVE')
+    expect(state.writes).toHaveLength(1)
+    await confirmation.getByRole('button', { name: 'Reload courts', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Deactivate court Garden court', exact: true })).toBeVisible()
+    await expect(page.getByRole('status').filter({ hasText: 'has been deactivated' })).toHaveCount(0)
+    expect(state.writes).toHaveLength(1)
+    expect(state.reads).toBe(initialReads + 1)
+  })
+}
+
+test('court status pending request blocks duplicate submit and all dismissal', async ({ page }) => {
+  await courtStatusBackend(page)
+  let release!: () => void
+  const pending = new Promise<void>(resolve => { release = resolve })
+  let writes = 0
+  await page.route('**/api/v1/court/status-court/status', async route => {
+    writes++
+    await pending
+    await route.fulfill({ status: 409 })
+  })
+  await openCourtManager(page)
+  await page.getByRole('button', { name: 'Deactivate court Garden court', exact: true }).click()
+  const confirmation = page.getByRole('dialog', { name: 'Deactivate court?', exact: true })
+  await confirmation.getByRole('button', { name: 'Deactivate court', exact: true }).click()
+  try {
+    await expect(confirmation.getByRole('button', { name: /Changing status/ })).toBeDisabled()
+    await expect(confirmation.getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled()
+    await expect(confirmation.getByRole('button', { name: 'Close court status confirmation' })).toBeDisabled()
+    await page.keyboard.press('Escape')
+    await expect(confirmation).toBeVisible()
+    await confirmation.locator('form').dispatchEvent('submit')
+    expect(writes).toBe(1)
+  } finally { release() }
+  await expect(confirmation.getByRole('alert')).toBeVisible()
+  expect(writes).toBe(1)
+})
+
+test('court status success survives list failure and retry does not replay PATCH', async ({ page }) => {
+  const { state } = await courtStatusBackend(page)
+  await openCourtManager(page)
+  await page.getByRole('button', { name: 'Deactivate court Garden court', exact: true }).click()
+  state.failList = true
+  await page.getByRole('dialog', { name: 'Deactivate court?', exact: true }).getByRole('button', { name: 'Deactivate court', exact: true }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Garden court has been deactivated' })).toBeVisible()
+  await expect(page.getByRole('alert')).toContainText('Unable to load courts')
+  state.failList = false
+  await page.getByRole('button', { name: 'Reload courts', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Activate court Garden court', exact: true })).toBeVisible()
+  expect(state.writes).toHaveLength(1)
+})
+
+test('read-only facility has no court-management actions', async ({ page }) => {
+  const { facilities } = await courtStatusBackend(page)
+  facilities.readOnlyId = 'venue-1'
+  await signIn(page)
+  await page.getByRole('link', { name: 'Facilities', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Manage courts at Riverside Pickleball Club', exact: true })).toHaveCount(0)
+})

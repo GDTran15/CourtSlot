@@ -1,6 +1,25 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createCourt, updateCourt, listOwnerCourts } from '../src/api/court.ts'
+import { createCourt, updateCourt, listOwnerCourts, changeCourtStatus } from '../src/api/court.ts'
+
+test('court status PATCH encodes the court ID and sends only the target status', async () => {
+  await changeCourtStatus('court/id', 'INACTIVE', async (url, options) => {
+    assert.equal(url, '/api/v1/court/court%2Fid/status')
+    assert.equal(options.method, 'PATCH')
+    assert.deepEqual(JSON.parse(options.body), { status: 'INACTIVE' })
+    return Response.json({ id: 'court/id', name: 'Court', number: 1, price: 20 })
+  })
+})
+
+test('court status failure is propagated without replaying the mutation', async () => {
+  let calls = 0
+  const failure = new Error('conflict')
+  await assert.rejects(changeCourtStatus('court', 'ACTIVE', async () => {
+    calls++
+    throw failure
+  }), error => error === failure)
+  assert.equal(calls, 1)
+})
 
 test('update sends only editable fields to the encoded court path', async () => {
   await updateCourt('court/id', { name: 'New', number: 2, sportType: 'PICKLEBALL', pricePerHour: 0,

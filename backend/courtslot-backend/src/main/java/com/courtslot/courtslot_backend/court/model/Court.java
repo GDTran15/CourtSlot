@@ -1,5 +1,6 @@
 package com.courtslot.courtslot_backend.court.model;
 
+import com.courtslot.courtslot_backend.booking.model.Booking;
 import com.courtslot.courtslot_backend.facility.model.Facility;
 import jakarta.persistence.*;
 import lombok.*;
@@ -8,6 +9,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 @Getter
@@ -34,6 +36,10 @@ public class Court {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "facility_id", nullable = false)
     private Facility facility;
+
+
+    @OneToMany(mappedBy = "court")
+    private List<Booking> bookings;
 
     @Column(nullable = false, length = 255)
     private String name;

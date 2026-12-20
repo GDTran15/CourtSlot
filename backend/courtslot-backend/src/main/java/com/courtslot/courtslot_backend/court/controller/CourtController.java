@@ -1,5 +1,6 @@
 package com.courtslot.courtslot_backend.court.controller;
 
+import com.courtslot.courtslot_backend.court.dto.request.CourtChangeStatusRequest;
 import com.courtslot.courtslot_backend.court.dto.request.CourtRequest;
 import com.courtslot.courtslot_backend.court.dto.response.CourtResponse;
 import com.courtslot.courtslot_backend.court.dto.response.OwnerCourtResponse;
@@ -57,6 +58,14 @@ public class CourtController {
             @PathVariable UUID facilityId, @AuthenticationPrincipal Jwt jwt) {
         return ResponseEntity.ok(courtService.findOwnerCourts(facilityId,
                 UUID.fromString(jwt.getClaimAsString("user_id"))));
+    }
+
+    @PatchMapping("/{id}/status")
+    public ResponseEntity<CourtResponse> changeCourtStatus(@PathVariable UUID id,
+                                                          @Valid @RequestBody CourtChangeStatusRequest request,
+                                                          @AuthenticationPrincipal Jwt jwt) {
+        UUID ownerId = UUID.fromString(jwt.getClaimAsString("user_id"));
+        return ResponseEntity.ok(courtService.changeStatus(request, id, ownerId));
     }
 
 }
