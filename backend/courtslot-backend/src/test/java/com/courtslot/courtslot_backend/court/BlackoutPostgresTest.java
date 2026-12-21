@@ -38,6 +38,98 @@ class BlackoutPostgresTest extends SchedulingPostgresSupport {
         return jdbc.queryForObject("select count(*) from court_blackouts where court_id=?", Integer.class, courtId);
     }
 
+    private UUID createInterval() throws Exception {
+        var response = create(BODY).getResponse();
+        assertEquals(201, response.getStatus());
+        String location = response.getHeader("Location");
+        return UUID.fromString(location.substring(location.lastIndexOf('/') + 1));
+    }
+
+    private MvcResult remove(UUID id) throws Exception {
+        return mvc.perform(delete(PATH + "/{blackoutId}", courtId, id)
+                .header("Authorization", "Bearer " + token)).andReturn();
+    }
+
+    @Test
+    void listIsOrderedScopedAndIncludesPastAndFutureIntervals() throws Exception {
+        blackout(court(facility.getId(), 2), 0, 7200);
+        mvc.perform(get(PATH, courtId).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andExpect(content().json("[]"));
+        blackout(courtId, 7200, 10800);
+        UUID id = createInterval();
+        blackout(courtId, -3600, 0);
+        mvc.perform(get(PATH, courtId).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].startsAt").value(NOW.minusSeconds(3600).toString()))
+                .andExpect(jsonPath("$[1].courtId").value(courtId.toString()))
+                .andExpect(jsonPath("$[1].blackoutId").value(id.toString()))
+                .andExpect(jsonPath("$[1].startsAt").value(NOW.toString()))
+                .andExpect(jsonPath("$[1].endsAt").value(NOW.plusSeconds(7200).toString()))
+                .andExpect(jsonPath("$[2].startsAt").value(NOW.plusSeconds(7200).toString()));
+    }
+
+    @Test
+    void deleteReleasesIntervalAndRetainsTimezoneHistory() throws Exception {
+        UUID id = createInterval();
+        assertEquals(204, remove(id).getResponse().getStatus());
+        assertEquals(404, remove(id).getResponse().getStatus());
+        mvc.perform(get(PATH, courtId).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andExpect(content().json("[]"));
+        mvc.perform(patch("/api/v1/facility/{id}", facility.getId()).header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"timezone\":\"UTC\"}"))
+                .andExpect(status().is(422));
+        assertNotEquals(id, createInterval());
+        assertEquals(409, create(BODY).getResponse().getStatus());
+    }
+
+    @Test
+    void managementRequiresOwnershipAndMatchingCourt() throws Exception {
+        UUID id = createInterval();
+        String item = PATH + "/{blackoutId}";
+        mvc.perform(get(PATH, courtId)).andExpect(status().isUnauthorized());
+        mvc.perform(delete(item, courtId, id)).andExpect(status().isUnauthorized());
+        for (AppUser other : java.util.List.of(customer, user(Role.OWNER))) {
+            String auth = "Bearer " + tokens.generateAccessToken(new CustomUserDetails(other));
+            mvc.perform(get(PATH, courtId).header("Authorization", auth)).andExpect(status().isForbidden());
+            mvc.perform(delete(item, courtId, id).header("Authorization", auth)).andExpect(status().isForbidden());
+        }
+        UUID missing = UUID.randomUUID();
+        mvc.perform(get(PATH, missing).header("Authorization", "Bearer " + token)).andExpect(status().isNotFound());
+        for (UUID wrong : java.util.List.of(missing, court(facility.getId(), 2))) {
+            mvc.perform(delete(item, wrong, id).header("Authorization", "Bearer " + token))
+                    .andExpect(status().isNotFound());
+        }
+        assertEquals(404, remove(UUID.randomUUID()).getResponse().getStatus());
+        jdbc.update("update courts set status='INACTIVE' where id=?", courtId);
+        jdbc.update("update facilities set status='INACTIVE' where id=?", facility.getId());
+        mvc.perform(get(PATH, courtId).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].blackoutId").value(id.toString()));
+        assertEquals(204, remove(id).getResponse().getStatus());
+    }
+
+    @Test
+    void deleteWaitsForFacilityBeforeCourtAndRechecksDeletion() throws Exception {
+        UUID id = createInterval();
+        var result = whileFacilityLocked(() -> remove(id), () -> {
+            jdbc.queryForObject("select id from courts where id=? for update nowait", UUID.class, courtId);
+            jdbc.update("update court_blackouts set deleted_at=current_timestamp where id=?", id);
+        });
+        assertEquals(404, result.getResponse().getStatus());
+    }
+
+    @Test
+    void rolledBackDeleteStillBlocksTheInterval() throws Exception {
+        UUID id = createInterval();
+        new TransactionTemplate(transactionManager).executeWithoutResult(tx -> {
+            assertDoesNotThrow(() -> assertEquals(204, remove(id).getResponse().getStatus()));
+            assertEquals(NOW, jdbc.queryForObject("select deleted_at from court_blackouts where id=?",
+                    Timestamp.class, id).toInstant());
+            tx.setRollbackOnly();
+        });
+        assertEquals(409, create(BODY).getResponse().getStatus());
+        assertEquals(204, remove(id).getResponse().getStatus());
+    }
+
     @Test
     void scheduleErrorsReturnProblemDetails() throws Exception {
         assertProblem(BODY.replace("23:00", "23:01"), 400, "Use a whole hour in facility local time");

@@ -110,7 +110,7 @@ class FacilityPostgresTest extends SchedulingPostgresSupport {
 
     @Test
     void migrationsAndEntityValidationSucceedOnPostgres() {
-        assertEquals(8, jdbc.queryForObject(
+        assertEquals(9, jdbc.queryForObject(
                 "select count(*) from flyway_schema_history where success and version is not null", Integer.class));
         assertEquals(1, jdbc.queryForObject(
                 "select count(*) from pg_extension where extname = 'btree_gist'", Integer.class));

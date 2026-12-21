@@ -33,6 +33,9 @@ public class CourtBlackout {
     @Column(nullable = false, length = 255)
     private String reason;
 
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false, nullable = false)
     private Instant createdAt;

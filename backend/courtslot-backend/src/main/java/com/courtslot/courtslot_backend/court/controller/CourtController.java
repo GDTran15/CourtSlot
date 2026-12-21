@@ -3,6 +3,7 @@ package com.courtslot.courtslot_backend.court.controller;
 import com.courtslot.courtslot_backend.court.dto.request.BlackoutRequest;
 import com.courtslot.courtslot_backend.court.dto.request.CourtChangeStatusRequest;
 import com.courtslot.courtslot_backend.court.dto.request.CourtRequest;
+import com.courtslot.courtslot_backend.court.dto.response.BlackoutResponse;
 import com.courtslot.courtslot_backend.court.dto.response.CourtResponse;
 import com.courtslot.courtslot_backend.court.dto.response.OwnerCourtResponse;
 import com.courtslot.courtslot_backend.court.service.BlackoutService;
@@ -79,5 +80,20 @@ public class CourtController {
         URI location = ServletUriComponentsBuilder.fromCurrentRequestUri().path("/{blackoutId}")
                 .buildAndExpand(blackoutId).toUri();
         return ResponseEntity.created(location).build();
+    }
+
+    @GetMapping("/{id}/blackouts")
+    public ResponseEntity<List<BlackoutResponse>> getBlackoutList(@PathVariable UUID id,
+                                                                   @AuthenticationPrincipal Jwt jwt) {
+        UUID ownerId = UUID.fromString(jwt.getClaimAsString("user_id"));
+        return ResponseEntity.ok(blackoutService.getBlackoutList(id, ownerId));
+    }
+
+    @DeleteMapping("/{id}/blackouts/{blackoutId}")
+    public ResponseEntity<Void> deleteBlackout(@PathVariable UUID id, @PathVariable UUID blackoutId,
+                                                @AuthenticationPrincipal Jwt jwt) {
+        UUID ownerId = UUID.fromString(jwt.getClaimAsString("user_id"));
+        blackoutService.deleteBlackout(id, blackoutId, ownerId);
+        return ResponseEntity.noContent().build();
     }
 }
