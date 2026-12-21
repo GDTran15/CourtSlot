@@ -18,6 +18,23 @@ import java.util.Locale;
 @RestControllerAdvice
 public class GlobalHandlerException {
 
+    @ExceptionHandler({InvalidScheduleTimeException.class, InactiveCourtBlackoutException.class})
+    public ResponseEntity<ProblemDetail> handleInvalidSchedule(RuntimeException ex) {
+        return ResponseEntity.badRequest().body(ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage()));
+    }
+
+    @ExceptionHandler(BlackoutConflictException.class)
+    public ResponseEntity<ProblemDetail> handleBlackoutConflict(BlackoutConflictException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage()));
+    }
+
+    @ExceptionHandler(FacilityTimezoneChangeNotAllowedException.class)
+    public ResponseEntity<ProblemDetail> handleTimezoneChange(FacilityTimezoneChangeNotAllowedException ex) {
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT)
+                .body(ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage()));
+    }
+
     @ExceptionHandler(FacilityHoursConflictException.class)
     public ResponseEntity<ProblemDetail> handleFacilityHoursConflict(FacilityHoursConflictException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
@@ -88,6 +105,11 @@ public class GlobalHandlerException {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ProblemDetail> handleDataIntegrityViolation(DataIntegrityViolationException ex) {
         for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+            if (cause instanceof ConstraintViolationException violation
+                    && "23P01".equals(violation.getSQLState())
+                    && "excl_court_blackouts_no_overlap".equalsIgnoreCase(violation.getConstraintName())) {
+                return handleBlackoutConflict(new BlackoutConflictException("Court blackout overlaps another blackout"));
+            }
             if (cause instanceof ConstraintViolationException violation
                     && "23505".equals(violation.getSQLState())) {
                 String constraint = violation.getConstraintName();

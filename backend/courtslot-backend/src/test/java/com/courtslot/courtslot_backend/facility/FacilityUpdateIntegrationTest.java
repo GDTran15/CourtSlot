@@ -200,8 +200,7 @@ class FacilityUpdateIntegrationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"{\"name\":\" \"}", "{\"address\":\"\"}", "{\"area\":null}",
-            "{\"timezone\":\"banana\"}", "{\"timezone\":\" \"}"})
+    @ValueSource(strings = {"{\"timezone\":\"banana\"}", "{\"name\":\"Changed\",\"status\":\"INACTIVE\"}"})
     void invalidPatchDoesNotChangeFacility(String body) throws Exception {
         mvc.perform(patch("/api/v1/facility/{id}", facility.getId()).header("Authorization", "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isBadRequest());

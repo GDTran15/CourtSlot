@@ -22,8 +22,6 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Clock;
 import java.util.List;
@@ -122,7 +120,7 @@ public class CourtServiceImpl implements CourtService{
     @PreAuthorize("hasRole('OWNER')")
     public UUID createCourt(CourtRequest courtRequest, UUID ownerId, UUID facilityId) {
         var facility = facilityRepository.findByIdForUpdate(facilityId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Facility not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Facility not found"));
         if (!facility.getOwner().getId().equals(ownerId)) {
             throw new AccessDeniedException("Only owner of the facility can create court for it");
         }

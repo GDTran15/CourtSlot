@@ -16,6 +16,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -26,6 +28,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.hamcrest.Matchers.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -53,6 +57,7 @@ class FacilityHoursReadPostgresTest {
 
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
+    @Autowired PlatformTransactionManager transactions;
     @Autowired FacilityRepository facilities;
     @Autowired AppUserRepository users;
     @Autowired TokenService tokens;
@@ -101,6 +106,33 @@ class FacilityHoursReadPostgresTest {
         response.andExpect(jsonPath("$[" + index + "].open").value(false))
                 .andExpect(jsonPath("$[" + index + "]", hasEntry(is("opensAt"), nullValue())))
                 .andExpect(jsonPath("$[" + index + "]", hasEntry(is("closesAt"), nullValue())));
+    }
+
+    @Test
+    void publicReadCannotMixActiveStatusWithHoursWrittenAfterDeactivation() throws Exception {
+        UUID id = facility.getId();
+        hours(id, 1, "08:00", "20:00");
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            var pending = new TransactionTemplate(transactions).execute(tx -> {
+                // Pause the hours SELECT after the public status check.
+                jdbc.execute("lock table facility_hours in access exclusive mode");
+                int holder = jdbc.queryForObject("select pg_backend_pid()", Integer.class);
+                var reader = executor.submit(() -> read(id));
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+                while (!Boolean.TRUE.equals(jdbc.queryForObject(
+                        "select exists(select 1 from pg_stat_activity where ? = any(pg_blocking_pids(pid)))",
+                        Boolean.class, holder))) {
+                    if (System.nanoTime() >= deadline) throw new AssertionError("Reader never reached the hours query");
+                    java.util.concurrent.locks.LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(20));
+                }
+                jdbc.update("update facilities set status='INACTIVE' where id=?", id);
+                jdbc.update("update facility_hours set opens_at='12:00' where facility_id=?", id);
+                return reader;
+            });
+            pending.get(10, TimeUnit.SECONDS).andExpect(status().isOk())
+                    .andExpect(jsonPath("$[0].opensAt").value("08:00:00"));
+        }
+        read(id).andExpect(status().isNotFound());
     }
 
     @Test

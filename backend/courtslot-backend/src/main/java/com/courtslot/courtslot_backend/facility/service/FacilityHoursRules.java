@@ -5,11 +5,10 @@ import com.courtslot.courtslot_backend.exception.FacilityHoursConflictException;
 import com.courtslot.courtslot_backend.exception.InvalidFacilityHoursException;
 import com.courtslot.courtslot_backend.facility.dto.request.FacilityHoursRequest;
 import com.courtslot.courtslot_backend.facility.model.FacilityHour;
+import com.courtslot.courtslot_backend.schedule.FacilityTimeResolver;
 import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.time.*;
 import java.util.List;
@@ -54,7 +53,6 @@ public class FacilityHoursRules {
             LocalDate date = booking.getStartsAt().atZone(zone).toLocalDate();
             short weekday = (short) date.getDayOfWeek().getValue();
             FacilityHoursRequest day = proposed.get(weekday);
-            //
             if (day == null || !date.equals(booking.getEndsAt().atZone(zone).toLocalDate())) {
                 throw new FacilityHoursConflictException();
             }
@@ -76,10 +74,8 @@ public class FacilityHoursRules {
     }
 
     private Instant boundary(LocalDate date, LocalTime time, ZoneId zone) {
-        LocalDateTime local = date.atTime(time);
-        var offsets = zone.getRules().getValidOffsets(local);
-        if (offsets.size() != 1) throw new FacilityHoursConflictException();
-        return local.toInstant(offsets.getFirst());
+        return FacilityTimeResolver.resolve(date.atTime(time), zone)
+                .orElseThrow(FacilityHoursConflictException::new);
     }
 
 }

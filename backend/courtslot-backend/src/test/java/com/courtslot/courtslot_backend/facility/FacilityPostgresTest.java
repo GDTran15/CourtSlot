@@ -1,124 +1,24 @@
 package com.courtslot.courtslot_backend.facility;
 
 import com.courtslot.courtslot_backend.facility.model.Facility;
-import com.courtslot.courtslot_backend.facility.repo.FacilityRepository;
+import com.courtslot.courtslot_backend.schedule.SchedulingPostgresSupport;
 import com.courtslot.courtslot_backend.security.CustomUserDetails;
-import com.courtslot.courtslot_backend.token.service.TokenService;
-import com.courtslot.courtslot_backend.user.model.AppUser;
 import com.courtslot.courtslot_backend.user.model.Role;
-import com.courtslot.courtslot_backend.user.repository.AppUserRepository;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Primary;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 
-import java.time.Clock;
-import java.time.Instant;
-import java.time.ZoneOffset;
-import java.sql.Timestamp;
 import java.util.UUID;
-import java.util.concurrent.Callable;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties = {
-        "spring.flyway.enabled=true", "spring.jpa.hibernate.ddl-auto=validate",
-        "spring.jpa.open-in-view=false", "app.bootstrap.admin.enabled=false"
-})
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-@Testcontainers
-@Import(FacilityPostgresTest.FixedTime.class)
-class FacilityPostgresTest {
-    static final Instant NOW = Instant.parse("2026-12-16T12:00:00Z");
-
-    @TestConfiguration
-    static class FixedTime {
-        @Bean @Primary
-        Clock testClock() { return Clock.fixed(NOW, ZoneOffset.UTC); }
-    }
-
-    @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17-alpine");
-
-    @DynamicPropertySource
-    static void database(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-        registry.add("spring.datasource.username", POSTGRES::getUsername);
-        registry.add("spring.datasource.password", POSTGRES::getPassword);
-        registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
-    }
-
-    @Autowired JdbcTemplate jdbc;
-    @Autowired MockMvc mvc;
-    @Autowired FacilityRepository facilities;
-    @Autowired AppUserRepository users;
-    @Autowired TokenService tokens;
-    @Autowired PlatformTransactionManager transactionManager;
-    Facility facility;
-    AppUser owner;
-    AppUser customer;
-    UUID courtId;
-    String token;
-
-    @BeforeEach
-    void setUp() {
-        owner = user(Role.OWNER);
-        customer = user(Role.CUSTOMER);
-        token = tokens.generateAccessToken(new CustomUserDetails(owner));
-        facility = facilities.saveAndFlush(Facility.builder().name(UUID.randomUUID().toString())
-                .address("Test address").area("Sydney").timezone("Australia/Sydney").owner(owner).build());
-        courtId = court(facility.getId(), 1);
-    }
-
-    AppUser user(Role role) {
-        return users.saveAndFlush(AppUser.builder().email(UUID.randomUUID() + "@example.com")
-                .passwordHash("unused").role(role).build());
-    }
-
-    UUID court(UUID facilityId, int number) {
-        UUID id = UUID.randomUUID();
-        jdbc.update("insert into courts (id, facility_id, name, number, sport_type, price_per_hour) values (?, ?, ?, ?, 'BADMINTON', 20)",
-                id, facilityId, "Court " + number, number);
-        return id;
-    }
-
-    UUID booking(UUID court, String status, long startsInSeconds, long endsInSeconds) {
-        UUID id = UUID.randomUUID();
-        jdbc.update("""
-                insert into bookings (id, customer_id, court_id, starts_at, ends_at, status, total_price, created_at, cancelled_at)
-                values (?, ?, ?, ?, ?, cast(? as booking_status), 20, ?, ?)
-                """, id, customer.getId(), court, Timestamp.from(NOW.plusSeconds(startsInSeconds)),
-                Timestamp.from(NOW.plusSeconds(endsInSeconds)), status, Timestamp.from(NOW.minusSeconds(86400)),
-                status.equals("CANCELLED") ? Timestamp.from(NOW) : null);
-        return id;
-    }
-
+class FacilityPostgresTest extends SchedulingPostgresSupport {
     MvcResult changeStatus(String value) throws Exception {
         return mvc.perform(patch("/api/v1/facility/{id}/status", facility.getId())
                 .header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
@@ -126,11 +26,6 @@ class FacilityPostgresTest {
     }
 
     Facility persisted() { return facilities.findById(facility.getId()).orElseThrow(); }
-
-    void blackout(UUID court, long start, long end) {
-        jdbc.update("insert into court_blackouts (court_id, starts_at, ends_at, reason) values (?, ?, ?, 'Maintenance')",
-                court, Timestamp.from(NOW.plusSeconds(start)), Timestamp.from(NOW.plusSeconds(end)));
-    }
 
     MvcResult patchFacility(String json) throws Exception {
         return mvc.perform(patch("/api/v1/facility/{id}", facility.getId())
@@ -173,7 +68,7 @@ class FacilityPostgresTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"name", "address", "area", "timezone"})
-    void sharedRequestRejectsInvalidSuppliedFieldsInBothGroups(String field) throws Exception {
+    void sharedRequestRequiresTextOnlyOnCreateAndEnforcesLimitsOnBoth(String field) throws Exception {
         long count = facilities.count();
         int max = field.equals("name") || field.equals("address") ? 255 : 64;
         var values = new java.util.ArrayList<>(java.util.List.of("null", "\"\"", "\"   \"", "\"" + "x".repeat(max + 1) + "\""));
@@ -187,7 +82,11 @@ class FacilityPostgresTest {
                     .collect(java.util.stream.Collectors.joining(",", "{", "}"));
             mvc.perform(post("/api/v1/facility").header("Authorization", "Bearer " + token)
                     .contentType(MediaType.APPLICATION_JSON).content(create)).andExpect(status().isBadRequest());
-            assertEquals(400, patchFacility("{\"" + field + "\":" + value + "}").getResponse().getStatus());
+            int expected = switch (value) {
+                case "null", "\"\"", "\"   \"" -> 200;
+                default -> 400;
+            };
+            assertEquals(expected, patchFacility("{\"" + field + "\":" + value + "}").getResponse().getStatus());
         }
         assertEquals(count, facilities.count());
         assertEquals(facility.getName(), persisted().getName());
@@ -197,8 +96,21 @@ class FacilityPostgresTest {
     }
 
     @Test
+    void blankPatchFieldsPreserveValuesAlongsideRealChangesWithHistory() throws Exception {
+        blackout(courtId, 0, 3600);
+        assertEquals(200, patchFacility("""
+                {"name":"   ","address":null,"area":"Melbourne","timezone":""}
+                """).getResponse().getStatus());
+        Facility saved = persisted();
+        assertEquals(facility.getName(), saved.getName());
+        assertEquals(facility.getAddress(), saved.getAddress());
+        assertEquals("Melbourne", saved.getArea());
+        assertEquals(facility.getTimezone(), saved.getTimezone());
+    }
+
+    @Test
     void migrationsAndEntityValidationSucceedOnPostgres() {
-        assertEquals(7, jdbc.queryForObject(
+        assertEquals(8, jdbc.queryForObject(
                 "select count(*) from flyway_schema_history where success and version is not null", Integer.class));
         assertEquals(1, jdbc.queryForObject(
                 "select count(*) from pg_extension where extname = 'btree_gist'", Integer.class));
@@ -351,28 +263,20 @@ class FacilityPostgresTest {
 
     // Represents a scheduling writer following the required facility-first lock protocol.
     // Observe an actual PostgreSQL lock wait before committing; no timing-only race assertion.
-    MvcResult whileFacilityLocked(Callable<MvcResult> request, Runnable beforeCommit) throws Exception {
-        try (var executor = Executors.newSingleThreadExecutor()) {
-            var pending = new TransactionTemplate(transactionManager).execute(transaction -> {
-                facilities.findByIdForUpdate(facility.getId()).orElseThrow();
-                int holder = jdbc.queryForObject("select pg_backend_pid()", Integer.class);
-                var response = executor.submit(request);
-                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-                boolean blocked = false;
-                while (System.nanoTime() < deadline) {
-                    blocked = Boolean.TRUE.equals(jdbc.queryForObject(
-                            "select exists(select 1 from pg_stat_activity where ? = any(pg_blocking_pids(pid)))",
-                            Boolean.class, holder));
-                    if (blocked) break;
-                    try { Thread.sleep(20); }
-                    catch (InterruptedException ex) { Thread.currentThread().interrupt(); throw new IllegalStateException(ex); }
-                }
-                assertTrue(blocked, "Request must wait on the facility lock");
-                beforeCommit.run();
-                return response;
-            });
-            assertNotNull(pending);
-            return pending.get(10, TimeUnit.SECONDS);
-        }
+    @Test
+    void domainErrorsReturnProblemDetails() throws Exception {
+        var auth = "Bearer " + token;
+        mvc.perform(get("/api/v1/facility/{id}", UUID.randomUUID()))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.detail").value("Facility not found"));
+        blackout(courtId, 0, 3600);
+        mvc.perform(patch("/api/v1/facility/{id}", facility.getId()).header("Authorization", auth)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"timezone\":\"UTC\"}"))
+                .andExpect(status().is(422))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(422))
+                .andExpect(jsonPath("$.detail").value("Facility timezone cannot change after booking or blackout history exists"));
     }
 }

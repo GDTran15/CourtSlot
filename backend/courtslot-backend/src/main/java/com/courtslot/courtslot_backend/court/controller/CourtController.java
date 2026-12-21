@@ -1,9 +1,11 @@
 package com.courtslot.courtslot_backend.court.controller;
 
+import com.courtslot.courtslot_backend.court.dto.request.BlackoutRequest;
 import com.courtslot.courtslot_backend.court.dto.request.CourtChangeStatusRequest;
 import com.courtslot.courtslot_backend.court.dto.request.CourtRequest;
 import com.courtslot.courtslot_backend.court.dto.response.CourtResponse;
 import com.courtslot.courtslot_backend.court.dto.response.OwnerCourtResponse;
+import com.courtslot.courtslot_backend.court.service.BlackoutService;
 import com.courtslot.courtslot_backend.court.service.CourtService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +25,7 @@ import java.util.UUID;
 public class CourtController {
 
     private final CourtService courtService;
+    private final BlackoutService blackoutService;
 
     @PostMapping("/facility/{facilityId}")
     public ResponseEntity<Void> createCourt(@Valid @RequestBody CourtRequest courtRequest,
@@ -68,4 +71,13 @@ public class CourtController {
         return ResponseEntity.ok(courtService.changeStatus(request, id, ownerId));
     }
 
+    @PostMapping("/{id}/blackouts")
+    public ResponseEntity<Void> createBlackout(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
+                                               @Valid @RequestBody BlackoutRequest request) {
+        UUID ownerId = UUID.fromString(jwt.getClaimAsString("user_id"));
+        UUID blackoutId = blackoutService.createBlackout(id, ownerId, request);
+        URI location = ServletUriComponentsBuilder.fromCurrentRequestUri().path("/{blackoutId}")
+                .buildAndExpand(blackoutId).toUri();
+        return ResponseEntity.created(location).build();
+    }
 }

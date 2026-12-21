@@ -2,7 +2,6 @@ package com.courtslot.courtslot_backend.booking.repo;
 
 import com.courtslot.courtslot_backend.booking.model.Booking;
 import com.courtslot.courtslot_backend.booking.model.BookingStatus;
-import com.courtslot.courtslot_backend.court.model.Court;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -28,6 +27,14 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
             @Param("facilityId") UUID facilityId,
             @Param("status") BookingStatus status,
             @Param("now") Instant now);
+
+    @Query("""
+            select exists (select 1 from Booking b
+                where b.court.id = :courtId and b.status = :status
+                  and b.startsAt < :end and b.endsAt > :start)
+            """)
+    boolean existsOverlappingBooking(@Param("courtId") UUID courtId, @Param("status") BookingStatus status,
+                                     @Param("start") Instant start, @Param("end") Instant end);
 
     boolean existsByCourt_Facility_Id(UUID facilityId);
 

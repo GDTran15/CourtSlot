@@ -25,10 +25,11 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.web.server.ResponseStatusException;
-import org.springframework.http.HttpStatus;
+import com.courtslot.courtslot_backend.exception.FacilityTimezoneChangeNotAllowedException;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -56,8 +57,8 @@ public class FacilityServiceImp implements FacilityService{
     @Override
     @PreAuthorize("hasRole('OWNER')")
     public UUID createFacility(FacilityRequest request, UUID ownerId) {
-        if (facilityRepository.existsByNameAndAddress(request.getName(),request.getAddress())) {
-            throw new ResourceAlreadyExistedException(request.getName() + " facility name has existed at address " + request.getAddress());
+        if (facilityRepository.existsByNameAndAddress(request.name(),request.address())) {
+            throw new ResourceAlreadyExistedException(request.name() + " facility name has existed at address " + request.address());
         }
 
         Facility facility = facilityMapper.toFacility(request);
@@ -87,19 +88,19 @@ public class FacilityServiceImp implements FacilityService{
     @PreAuthorize("hasRole('OWNER')")
     public FacilityResponse updateFacility(UUID id, FacilityRequest request, UUID ownerId) {
         Facility facility = facilityRepository.findByIdForUpdate(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Facility not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Facility not found"));
         if (!facility.getOwner().getId().equals(ownerId)) {
             throw new AccessDeniedException("Only the facility owner can update this facility");
         }
-        if (request.getName() != null) facility.setName(request.getName());
-        if (request.getAddress() != null) facility.setAddress(request.getAddress());
-        if (request.getArea() != null) facility.setArea(request.getArea());
-        if (request.getTimezone() != null && !request.getTimezone().equals(facility.getTimezone())) {
+        if (StringUtils.hasText(request.name())) facility.setName(request.name());
+        if (StringUtils.hasText(request.address())) facility.setAddress(request.address());
+        if (StringUtils.hasText(request.area())) facility.setArea(request.area());
+        if (StringUtils.hasText(request.timezone()) && !request.timezone().equals(facility.getTimezone())) {
             if (bookingRepository.existsByCourt_Facility_Id(id) || blackoutRepository.existsByCourt_Facility_Id(id)) {
-                throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,
+                throw new FacilityTimezoneChangeNotAllowedException(
                         "Facility timezone cannot change after booking or blackout history exists");
             }
-            facility.setTimezone(request.getTimezone());
+            facility.setTimezone(request.timezone());
         }
         facilityRepository.flush();
         return facilityMapper.toFacilityResponse(facility, ownerId);
@@ -109,7 +110,7 @@ public class FacilityServiceImp implements FacilityService{
     public FacilityResponse getFacility(UUID id) {
 
         Facility facility = facilityRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Facility not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Facility not found"));
 
         if (facility.getStatus() == FacilityStatus.INACTIVE){
             throw new FacilityInactiveException(facility.getName() + " facility in active");
@@ -123,7 +124,7 @@ public class FacilityServiceImp implements FacilityService{
     @PreAuthorize("hasRole('OWNER')")
     public void changeFacilityStatus(FacilityChangeStatusRequest request, UUID id, UUID ownerId) {
         Facility facility = facilityRepository.findByIdForUpdate(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Facility not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Facility not found"));
 
         if (!facility.getOwner().getId().equals(ownerId)) {
             throw new AccessDeniedException("Only the facility owner can change this facility's status");
@@ -138,7 +139,8 @@ public class FacilityServiceImp implements FacilityService{
     }
 
     @Override
-    @Transactional(readOnly = true)
+    // Keep the visibility check and hours query on the same PostgreSQL snapshot.
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public List<FacilityHoursResponse> getFacilityHours(UUID id) {
         facilityRepository.findById(id)
                 .filter(facility -> facility.getStatus() == FacilityStatus.ACTIVE)
