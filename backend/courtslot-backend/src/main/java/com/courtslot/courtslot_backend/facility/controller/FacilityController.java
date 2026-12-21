@@ -5,9 +5,11 @@ import com.courtslot.courtslot_backend.facility.dto.request.FacilityRequest;
 import com.courtslot.courtslot_backend.facility.dto.request.FacilityHoursRequest;
 import com.courtslot.courtslot_backend.facility.dto.response.FacilityHoursResponse;
 import com.courtslot.courtslot_backend.facility.dto.response.FacilityResponse;
-import com.courtslot.courtslot_backend.facility.dto.request.FacilityUpdateRequest;
 import com.courtslot.courtslot_backend.facility.service.FacilityService;
 import jakarta.validation.Valid;
+import org.springframework.validation.annotation.Validated;
+import com.courtslot.courtslot_backend.support.OnCreate;
+import com.courtslot.courtslot_backend.support.OnUpdate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -31,7 +33,7 @@ public class FacilityController {
     private final FacilityService facilityService;
 
     @PostMapping()
-    public ResponseEntity<Void> createFacility(@Valid @RequestBody FacilityRequest request, @AuthenticationPrincipal Jwt jwt) {
+    public ResponseEntity<Void> createFacility(@Validated(OnCreate.class) @RequestBody FacilityRequest request, @AuthenticationPrincipal Jwt jwt) {
         UUID ownerId = UUID.fromString(jwt.getClaimAsString("user_id"));
         UUID id = facilityService.createFacility(request, ownerId);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}").buildAndExpand(id).toUri();
@@ -48,7 +50,7 @@ public class FacilityController {
     }
 
     @PatchMapping("/{id}")
-    public ResponseEntity<FacilityResponse> updateFacility(@PathVariable UUID id, @Valid @RequestBody FacilityUpdateRequest request,
+    public ResponseEntity<FacilityResponse> updateFacility(@PathVariable UUID id, @Validated(OnUpdate.class) @RequestBody FacilityRequest request,
                                                            @AuthenticationPrincipal Jwt jwt) {
         return ResponseEntity.ok(facilityService.updateFacility(id, request, UUID.fromString(jwt.getClaimAsString("user_id"))));
     }

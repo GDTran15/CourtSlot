@@ -139,6 +139,64 @@ class FacilityPostgresTest {
     }
 
     @Test
+    void requestGroupsRequireCreateFieldsButAllowPartialAndEmptyUpdates() throws Exception {
+        long count = facilities.count();
+        mvc.perform(post("/api/v1/facility").header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+        assertEquals(count, facilities.count());
+        for (String missing : new String[]{"name", "address", "area", "timezone"}) {
+            var fields = new java.util.LinkedHashMap<String, String>();
+            fields.put("name", "New facility");
+            fields.put("address", "New address");
+            fields.put("area", "Sydney");
+            fields.put("timezone", "UTC");
+            fields.remove(missing);
+            String body = fields.entrySet().stream().map(e -> "\"" + e.getKey() + "\":\"" + e.getValue() + "\"")
+                    .collect(java.util.stream.Collectors.joining(",", "{", "}"));
+            mvc.perform(post("/api/v1/facility").header("Authorization", "Bearer " + token)
+                    .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isBadRequest());
+        }
+        assertEquals(count, facilities.count());
+        assertEquals(200, patchFacility("{}").getResponse().getStatus());
+        assertEquals(200, patchFacility("{\"area\":\"Melbourne\"}").getResponse().getStatus());
+        assertEquals("Melbourne", persisted().getArea());
+        assertEquals(facility.getName(), persisted().getName());
+        assertEquals(facility.getAddress(), persisted().getAddress());
+        assertEquals(facility.getTimezone(), persisted().getTimezone());
+        mvc.perform(post("/api/v1/facility").header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Created\",\"address\":\"New address\",\"area\":\"Sydney\",\"timezone\":\"UTC\"}"))
+                .andExpect(status().isCreated());
+        assertEquals(count + 1, facilities.count());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"name", "address", "area", "timezone"})
+    void sharedRequestRejectsInvalidSuppliedFieldsInBothGroups(String field) throws Exception {
+        long count = facilities.count();
+        int max = field.equals("name") || field.equals("address") ? 255 : 64;
+        var values = new java.util.ArrayList<>(java.util.List.of("null", "\"\"", "\"   \"", "\"" + "x".repeat(max + 1) + "\""));
+        if (field.equals("timezone")) values.add("\"Not/AZone\"");
+        for (String value : values) {
+            var fields = new java.util.LinkedHashMap<String, String>();
+            fields.put("name", "\"Valid\""); fields.put("address", "\"Valid\"");
+            fields.put("area", "\"Sydney\""); fields.put("timezone", "\"UTC\"");
+            fields.put(field, value);
+            String create = fields.entrySet().stream().map(e -> "\"" + e.getKey() + "\":" + e.getValue())
+                    .collect(java.util.stream.Collectors.joining(",", "{", "}"));
+            mvc.perform(post("/api/v1/facility").header("Authorization", "Bearer " + token)
+                    .contentType(MediaType.APPLICATION_JSON).content(create)).andExpect(status().isBadRequest());
+            assertEquals(400, patchFacility("{\"" + field + "\":" + value + "}").getResponse().getStatus());
+        }
+        assertEquals(count, facilities.count());
+        assertEquals(facility.getName(), persisted().getName());
+        assertEquals(facility.getAddress(), persisted().getAddress());
+        assertEquals(facility.getArea(), persisted().getArea());
+        assertEquals(facility.getTimezone(), persisted().getTimezone());
+    }
+
+    @Test
     void migrationsAndEntityValidationSucceedOnPostgres() {
         assertEquals(7, jdbc.queryForObject(
                 "select count(*) from flyway_schema_history where success and version is not null", Integer.class));

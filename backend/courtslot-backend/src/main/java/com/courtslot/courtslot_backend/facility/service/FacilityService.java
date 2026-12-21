@@ -5,7 +5,6 @@ import com.courtslot.courtslot_backend.facility.dto.request.FacilityRequest;
 import com.courtslot.courtslot_backend.facility.dto.request.FacilityHoursRequest;
 import com.courtslot.courtslot_backend.facility.dto.response.FacilityHoursResponse;
 import com.courtslot.courtslot_backend.facility.dto.response.FacilityResponse;
-import com.courtslot.courtslot_backend.facility.dto.request.FacilityUpdateRequest;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -18,7 +17,7 @@ public interface FacilityService {
 
     Page<FacilityResponse> getActiveFacilities(Pageable pageable, UUID viewerId);
 
-    FacilityResponse updateFacility(UUID id, FacilityUpdateRequest request, UUID ownerId);
+    FacilityResponse updateFacility(UUID id, FacilityRequest request, UUID ownerId);
 
     Page<FacilityResponse> getOwnFacilities(Pageable pageable, UUID ownerId);
 

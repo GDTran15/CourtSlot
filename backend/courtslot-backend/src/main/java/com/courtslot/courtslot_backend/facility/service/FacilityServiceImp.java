@@ -29,7 +29,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
-import com.courtslot.courtslot_backend.facility.dto.request.FacilityUpdateRequest;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -57,8 +56,8 @@ public class FacilityServiceImp implements FacilityService{
     @Override
     @PreAuthorize("hasRole('OWNER')")
     public UUID createFacility(FacilityRequest request, UUID ownerId) {
-        if (facilityRepository.existsByNameAndAddress(request.name(),request.address())) {
-            throw new ResourceAlreadyExistedException(request.name() + " facility name has existed at address " + request.address());
+        if (facilityRepository.existsByNameAndAddress(request.getName(),request.getAddress())) {
+            throw new ResourceAlreadyExistedException(request.getName() + " facility name has existed at address " + request.getAddress());
         }
 
         Facility facility = facilityMapper.toFacility(request);
@@ -86,7 +85,7 @@ public class FacilityServiceImp implements FacilityService{
     @Override
     @Transactional
     @PreAuthorize("hasRole('OWNER')")
-    public FacilityResponse updateFacility(UUID id, FacilityUpdateRequest request, UUID ownerId) {
+    public FacilityResponse updateFacility(UUID id, FacilityRequest request, UUID ownerId) {
         Facility facility = facilityRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Facility not found"));
         if (!facility.getOwner().getId().equals(ownerId)) {

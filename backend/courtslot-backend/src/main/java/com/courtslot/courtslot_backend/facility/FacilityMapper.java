@@ -11,10 +11,10 @@ public class FacilityMapper {
 
     public Facility toFacility(FacilityRequest request){
         return Facility.builder()
-                .name(request.name())
-                .address(request.address())
-                .area(request.area())
-                .timezone(request.timezone())
+                .name(request.getName())
+                .address(request.getAddress())
+                .area(request.getArea())
+                .timezone(request.getTimezone())
                        .build();
     }
 
