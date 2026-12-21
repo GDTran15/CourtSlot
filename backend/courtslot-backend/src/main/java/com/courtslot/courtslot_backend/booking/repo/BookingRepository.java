@@ -8,9 +8,26 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 public interface BookingRepository extends JpaRepository<Booking, UUID> {
+
+    interface BookingInterval {
+        Instant getStartsAt();
+        Instant getEndsAt();
+    }
+
+
+    //find Unfininsed booking
+    @Query("""
+            select b.startsAt as startsAt, b.endsAt as endsAt from Booking b
+            where b.court.facility.id = :facilityId and b.status = :status and b.endsAt > :now
+            """)
+    List<BookingInterval> findUnfinishedIntervalsByFacility(
+            @Param("facilityId") UUID facilityId,
+            @Param("status") BookingStatus status,
+            @Param("now") Instant now);
 
     boolean existsByCourt_Facility_Id(UUID facilityId);
 

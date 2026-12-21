@@ -66,7 +66,13 @@ Khi deploy dùng BrowserRouter, cấu hình hosting trả về `index.html` cho 
 
 Tài liệu: https://reactrouter.com/start/declarative/installation
 
+## Public browsing
+
+Guests and customers can open `/facilities` or select **Browse facilities** from the homepage/header. The directory offers server pagination, facility details, court lists, individual court details and read-only weekly hours in the facility timezone. `/booking` now redirects to this directory. No sign-in is required to browse; online reservations and live availability are not implemented. Court sport/currency metadata is not supplied by the current public response. Read the [public browsing guide](docs/public-browsing-guide.md) for routes and implementation details.
+
 ## Owner workspace
+
+**Opening hours** on My facilities now reads and replaces a facility's weekly schedule. It supports seven labelled weekdays, local-time validation, closed days, booking-conflict feedback, closing-all confirmation and guarded save/reload behavior. Inactive facilities display the existing GET limitation and require activation before this editor can load their saved hours. Read the [weekly-hours guide](docs/weekly-hours-guide.md) for the flow and implementation.
 
 Owners can select **Add court** on a facility to create a court with a name, positive court number, sport (Badminton/Pickleball), and price per hour. The form sends `POST /api/v1/court/facility/{facilityId}` and accepts its empty 201 response. Zero prices are allowed; duplicate court numbers produce contextual feedback. Entries are preserved on failure and repeated submission is blocked while saving. Inactive facilities can also receive courts, with a notice that they remain hidden publicly. Court listing/editing/status management is not included in this create-only frontend. Read [the create-court walkthrough](docs/create-court-guide.md) to follow the implementation.
 

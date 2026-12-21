@@ -1,9 +1,5 @@
-import CourtCard from "../components/court/CourtCard";
+import { Navigate } from 'react-router'
 
 export default function BookingPage() {
-  return (
-    <>
-      <CourtCard></CourtCard>
-    </>
-  )
+  return <Navigate to="/facilities" replace />
 }

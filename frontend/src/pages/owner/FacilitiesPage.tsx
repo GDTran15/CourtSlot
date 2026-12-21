@@ -5,6 +5,7 @@ import FacilityFormDialog from '../../components/owner/FacilityFormDialog'
 import FacilityStatusDialog from '../../components/owner/FacilityStatusDialog'
 import CreateCourtDialog from '../../components/owner/CreateCourtDialog'
 import ManageCourtsDialog from '../../components/owner/ManageCourtsDialog'
+import FacilityHoursDialog from '../../components/owner/FacilityHoursDialog'
 import type { Facility, FacilityStatus } from '../../api/facilities'
 import FacilityList from '../../components/owner/FacilityList'
 import { useFacilityPage } from '../../components/owner/useFacilityPage'
@@ -18,6 +19,7 @@ export default function FacilitiesPage() {
   const [changingStatus, setChangingStatus] = useState<Facility | null>(null)
   const [courtFacility, setCourtFacility] = useState<Facility | null>(null)
   const [managingCourts, setManagingCourts] = useState<Facility | null>(null)
+  const [hoursFacility, setHoursFacility] = useState<Facility | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const { data, loading, error, reload } = useFacilityPage(page, revision)
   const showCreate = params.get('create') === '1'
@@ -50,6 +52,7 @@ export default function FacilitiesPage() {
     setChangingStatus(facility)
   }
   function closeDialog() {
+    setHoursFacility(null)
     setManagingCourts(null)
     setCourtFacility(null)
     setEditing(null)
@@ -149,6 +152,7 @@ export default function FacilitiesPage() {
         ) : (
           <>
             <FacilityList facilities={data.content} onEdit={openEditDialog} onChangeStatus={openStatusDialog} onAddCourt={openCourtDialog}
+              onHours={facility => { if (facility.canEdit) { closeDialog(); setSuccess(''); setHoursFacility(facility) } }}
               onManageCourts={facility => { if (facility.canEdit) { closeDialog(); setSuccess(''); setManagingCourts(facility) } }} />
             <div className="owner-pagination">
               <p>Showing {data.page.number * data.page.size + 1}–{data.page.number * data.page.size + data.content.length} of {data.page.totalElements} facilities</p>
@@ -171,6 +175,7 @@ export default function FacilitiesPage() {
       {courtFacility && <CreateCourtDialog facility={courtFacility}
         onClose={closeDialog} onCreated={courtCreated} onReload={reloadFacilitiesFromDialog} />}
       {managingCourts && <ManageCourtsDialog facility={managingCourts} onClose={closeDialog} />}
+      {hoursFacility && <FacilityHoursDialog key={hoursFacility.id} facility={hoursFacility} onClose={closeDialog} />}
     </>
   )
 }

@@ -16,6 +16,9 @@ import org.springframework.data.repository.query.Param;
 @Repository
 public interface CourtRepository extends JpaRepository<Court, UUID> {
 
+    @Query("select c.id from Court c where c.facility.id = :facilityId")
+    List<UUID> findIdsByFacilityId(@Param("facilityId") UUID facilityId);
+
 
     boolean existsByNumberAndFacility_Id(Integer number, UUID facilityId);
 

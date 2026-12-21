@@ -20,7 +20,7 @@ export default function SiteHeader() {
       <a className="skip-link" href="#main-content">Skip to main content</a>
       <div className="container header-inner">
         <Link className="brand" to="/" aria-label="CourtSlot — Home"><span className="brand-mark" aria-hidden="true">C.</span>CourtSlot</Link>
-        <nav className="main-nav" aria-label="Main navigation"><a href="#pickleball">Why CourtSlot</a><a href="#join">Get started</a></nav>
+        <nav className="main-nav" aria-label="Main navigation"><Link to="/facilities">Browse facilities</Link><Link to="/#pickleball">Why CourtSlot</Link><Link to="/#join">Get started</Link></nav>
         <nav className="auth-nav" aria-label="Account">{user ? <>{user.isOwner && <Link className="button" to="/owner">Owner workspace <span aria-hidden="true">↗</span></Link>}<button className="site-signout" onClick={signOut} disabled={signingOut}>{signingOut ? 'Signing out…' : 'Sign out'}</button></> : <><Link to="/login">Sign in</Link><Link className="button" to="/signup">Sign up <span aria-hidden="true">↗</span></Link></>}</nav>
       </div>
       {error && <p className="container" role="alert">{error}</p>}

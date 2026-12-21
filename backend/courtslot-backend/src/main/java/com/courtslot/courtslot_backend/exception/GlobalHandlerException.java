@@ -18,6 +18,20 @@ import java.util.Locale;
 @RestControllerAdvice
 public class GlobalHandlerException {
 
+    @ExceptionHandler(FacilityHoursConflictException.class)
+    public ResponseEntity<ProblemDetail> handleFacilityHoursConflict(FacilityHoursConflictException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage()));
+    }
+
+
+    @ExceptionHandler(InvalidFacilityHoursException.class)
+    public ResponseEntity<ProblemDetail> handleInvalidFacilityHours(InvalidFacilityHoursException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage()));
+    }
+
+
     @ExceptionHandler(CourtInactiveException.class)
     public ResponseEntity<ProblemDetail> handleCourtInactive(CourtInactiveException ex) {
         // Public detail hides inactive courts and facilities just like missing courts.

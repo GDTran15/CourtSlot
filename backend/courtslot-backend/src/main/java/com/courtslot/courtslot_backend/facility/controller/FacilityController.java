@@ -2,6 +2,8 @@ package com.courtslot.courtslot_backend.facility.controller;
 
 import com.courtslot.courtslot_backend.facility.dto.request.FacilityChangeStatusRequest;
 import com.courtslot.courtslot_backend.facility.dto.request.FacilityRequest;
+import com.courtslot.courtslot_backend.facility.dto.request.FacilityHoursRequest;
+import com.courtslot.courtslot_backend.facility.dto.response.FacilityHoursResponse;
 import com.courtslot.courtslot_backend.facility.dto.response.FacilityResponse;
 import com.courtslot.courtslot_backend.facility.dto.request.FacilityUpdateRequest;
 import com.courtslot.courtslot_backend.facility.service.FacilityService;
@@ -70,6 +72,20 @@ public class FacilityController {
         UUID ownerId = UUID.fromString(jwt.getClaimAsString("user_id"));
         facilityService.changeFacilityStatus(request, id, ownerId);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/{id}/hours")
+    public ResponseEntity<List<FacilityHoursResponse>> getFacilityHours(@PathVariable UUID id){
+        return ResponseEntity.ok(facilityService.getFacilityHours(id));
+    }
+
+    @PutMapping("/{id}/hours")
+    public ResponseEntity<List<FacilityHoursResponse>> replaceFacilityHours(
+            @PathVariable UUID id,
+            @Valid @RequestBody List<@Valid FacilityHoursRequest> request,
+            @AuthenticationPrincipal Jwt jwt) {
+        return ResponseEntity.ok(facilityService.replaceFacilityHours(
+                id, request, UUID.fromString(jwt.getClaimAsString("user_id"))));
     }
 
 }

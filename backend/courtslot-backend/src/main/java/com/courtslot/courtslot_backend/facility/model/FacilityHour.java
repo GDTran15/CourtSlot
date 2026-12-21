@@ -2,6 +2,8 @@ package com.courtslot.courtslot_backend.facility.model;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.LocalTime;
 import java.util.UUID;
@@ -35,8 +37,10 @@ public class FacilityHour {
     private short dayOfWeek;
 
     @Column(name = "opens_at", nullable = false)
+    @JdbcTypeCode(SqlTypes.LOCAL_TIME)
     private LocalTime opensAt;
 
     @Column(name = "closes_at", nullable = false)
+    @JdbcTypeCode(SqlTypes.LOCAL_TIME)
     private LocalTime closesAt;
 }
