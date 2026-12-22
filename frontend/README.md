@@ -2,6 +2,8 @@
 
 React + TypeScript + Vite. Trang chủ public bằng tiếng Anh, tập trung vào khung giờ sân pickleball; Login và Sign up hiển thị form email/password và nút Google.
 
+[Xem sơ đồ luồng frontend bằng tiếng Việt](FLOW.vi.md) để lần theo từng thao tác từ giao diện đến API.
+
 Start with the [frontend architecture and learning guide](ARCHITECTURE.md) for diagrams, route maps, public-read and owner-save walkthroughs, and practice exercises.
 
 ## Chạy dự án

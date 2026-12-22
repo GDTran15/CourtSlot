@@ -96,4 +96,6 @@ public class CourtController {
         blackoutService.deleteBlackout(id, blackoutId, ownerId);
         return ResponseEntity.noContent().build();
     }
+
+
 }

@@ -139,7 +139,7 @@ public class FacilityServiceImp implements FacilityService{
     }
 
     @Override
-    // Keep the visibility check and hours query on the same PostgreSQL snapshot.
+    // Keep the visibility check and hour query on the same PostgreSQL snapshot.
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public List<FacilityHoursResponse> getFacilityHours(UUID id) {
         facilityRepository.findById(id)
