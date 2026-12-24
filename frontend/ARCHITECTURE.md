@@ -36,6 +36,8 @@ A **component** is a function that returns UI. A **page** is a component selecte
 | `/owner/facilities` | `FacilitiesPage` | `OwnerLayout` |
 | `/booking` | Redirect to `/facilities` | No booking form yet |
 
+Within the owner facility list, `ManageCourtsDialog` opens `BlackoutDialog` for a single court. `src/api/blackouts.ts` uses the authenticated client for GET and POST on `/api/v1/court/{id}/blackouts` and DELETE on its `/{blackoutId}` child. The create request carries local date-times without offsets. The list returns UTC instants, which the dialog renders with the facility timezone and offset. The server verifies ownership and validates dates and conflicts. The dialog refetches the list after successful writes.
+
 `:facilityId` means a variable part of the URL. `useParams()` reads it. `?page=1` is a query parameter; `useSearchParams()` reads and updates it. Directory URL pages are zero-based.
 
 ## 2. Where code belongs
@@ -197,4 +199,6 @@ Stop the foreground dev server or use another terminal before running the remain
 
 Use browser DevTools: **Network** shows the endpoint, payload and response; **Console** shows runtime errors; **Elements** shows rendered markup and CSS. To diagnose an empty screen, follow route → page → hook → API → response → render branch.
 
-Current boundaries: public browsing has no reservation submission or live availability. Weekly hours are facility-local wall-clock strings, not browser-timezone `Date` values. Currency and sport are absent from the current public court DTO; the frontend must not guess them.
+The facility page loads live availability separately from weekly operating hours. `src/api/availability.ts` validates the public GET response. In `src/components/availability/`, `Availability.tsx` keys the schedule by facility and date, `ScheduleGrid.tsx` aligns cells by instant, `selection.ts` checks contiguous elapsed hours and `time.ts` formats facility-local labels. The selected range keeps the original UTC timestamps. Continue reviews it locally. Reservation submission is outside this flow.
+
+Weekly hours remain facility-local wall-clock strings. Currency and sport are absent from the public court DTO.

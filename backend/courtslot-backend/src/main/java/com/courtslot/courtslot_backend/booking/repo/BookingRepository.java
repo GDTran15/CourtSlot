@@ -66,5 +66,16 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
             @Param("bookingStatus") BookingStatus bookingStatus,
             @Param("now") Instant now
     );
+    @Query("""
+        select b from Booking b
+        where b.status = :status
+        and b.startsAt < :closesAt
+        and b.endsAt > :opensAt
+        and b.court.id in :courtIds
+""")
+    List<Booking> findBookingByStatusAndCourtIdsAndTimeRange(@Param("courtIds") List<UUID> courtIds,
+                                                                  @Param("status") BookingStatus status,
+                                                                  @Param("opensAt") Instant opensAt,
+                                                                  @Param("closesAt") Instant closesAt);
 
 }

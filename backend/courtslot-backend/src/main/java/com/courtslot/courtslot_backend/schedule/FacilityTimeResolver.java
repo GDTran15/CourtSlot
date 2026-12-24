@@ -6,6 +6,7 @@ import java.time.ZoneId;
 import java.util.Optional;
 
 public final class FacilityTimeResolver {
+
     private FacilityTimeResolver() {}
 
     //handle the daylightsaving

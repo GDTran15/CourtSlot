@@ -5,6 +5,7 @@ import type { Facility } from '../../api/facilities'
 import { ApiError } from '../../api/http'
 import CreateCourtDialog from './CreateCourtDialog'
 import CourtStatusDialog from './CourtStatusDialog'
+import BlackoutDialog from './BlackoutDialog'
 
 export default function ManageCourtsDialog({ facility, onClose }: { facility: Facility; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -12,6 +13,7 @@ export default function ManageCourtsDialog({ facility, onClose }: { facility: Fa
   const focusAfterReload = useRef(false)
   const [courts, setCourts] = useState<OwnerCourt[]>([])
   const [editing, setEditing] = useState<OwnerCourt | null>(null)
+  const [blackouts, setBlackouts] = useState<OwnerCourt | null>(null)
   const [changingStatus, setChangingStatus] = useState<OwnerCourt | null>(null)
   const [revision, setRevision] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -73,6 +75,8 @@ export default function ManageCourtsDialog({ facility, onClose }: { facility: Fa
             {facility.canEdit && <div className="tw:flex tw:flex-wrap tw:gap-2">
               <button type="button" className="owner-button owner-button-outline" aria-label={`Edit court ${court.name}`}
                 onClick={() => { setSuccess(''); setEditing(court) }}>Edit court</button>
+              <button type="button" className="owner-button owner-button-outline" aria-label={`Blackouts for ${court.name}`}
+                onClick={() => { setSuccess(''); setBlackouts(court) }}>Blackouts</button>
               <button type="button" className="owner-button owner-button-outline"
                 aria-label={`${court.status === 'ACTIVE' ? 'Deactivate' : 'Activate'} court ${court.name}`}
                 onClick={() => { setSuccess(''); setChangingStatus(court) }}>
@@ -86,6 +90,8 @@ export default function ManageCourtsDialog({ facility, onClose }: { facility: Fa
         <button className="owner-button" onClick={onClose}>Close</button>
       </div>
     </dialog>
+    {blackouts && facility.canEdit && <BlackoutDialog key={blackouts.id} facility={facility} court={blackouts}
+      onClose={() => setBlackouts(null)} />}
     {editing && <CreateCourtDialog key={editing.id} facility={facility} court={editing}
       onClose={() => setEditing(null)} onReload={reload}
       onCreated={name => { setSuccess(`${name} has been updated.`); reload() }} />}

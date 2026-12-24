@@ -32,6 +32,7 @@ async function backend(page: Page) {
     expect(url.pathname).not.toContain('/owner/')
     const gate = state.gates.get(url.pathname + url.search) ?? state.gates.get(url.pathname)
     if (gate) await gate
+    if (url.pathname.endsWith('/availability')) return route.fulfill({ status: 404, json: { detail: 'Facility hour not found' } })
     if (url.pathname === '/api/v1/facility') {
       if (state.directoryError) return route.fulfill({ status: state.directoryError, json: {} })
       const number = Number(url.searchParams.get('page') ?? 0)

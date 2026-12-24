@@ -61,6 +61,132 @@ async function backend(page: Page, role = 'OWNER') {
   return state
 }
 
+async function openBlackouts(page: Page, inactive = false) {
+  const session = await backend(page)
+  session.signedIn = true
+  const state = { post: 201, remove: 204, read: 200, writes: [] as string[], exists: inactive,
+    wait: Promise.resolve() }
+  const venue = inactive ? 'Riverside Pickleball Club' : 'Harbour Sports Centre'
+  const court = { id: 'court-7', name: 'North', number: 7, status: inactive ? 'INACTIVE' : 'ACTIVE',
+    sportType: 'BADMINTON', pricePerHour: 20 }
+  const base = '/api/v1/court/court-7/blackouts'
+  await page.route('**/api/v1/court/**', async route => {
+    const request = route.request()
+    const url = new URL(request.url())
+    expect(request.headers().authorization).toMatch(/^Bearer /)
+    if (url.pathname === '/api/v1/court/owner/facility/venue-' + (inactive ? 1 : 0)) return route.fulfill({ json: [court] })
+    if (request.method() === 'GET') {
+      expect(url.pathname).toBe(base)
+      if (state.read !== 200) return route.fulfill({ status: state.read })
+      return route.fulfill({ json: state.exists ? [{ courtId: court.id, blackoutId: 'block-a',
+        startsAt: '2030-01-12T11:00:00Z', endsAt: '2030-01-13T19:00:00Z' }] : [] })
+    }
+    state.writes.push(request.method())
+    await state.wait
+    if (request.method() === 'POST') {
+      expect(url.pathname).toBe(base)
+      expect(request.postDataJSON()).toEqual({ startsAt: '2030-01-12T22:00', endsAt: '2030-01-14T06:00', reason: 'Resurfacing' })
+      if (state.post === 201) state.exists = true
+      if (state.post === 400) return route.fulfill({ status: 400, json: { detail: 'Local time is nonexistent or ambiguous' } })
+      return route.fulfill({ status: state.post })
+    }
+    expect(request.method()).toBe('DELETE')
+    expect(url.pathname).toBe(base + '/block-a')
+    if (state.remove === 204) state.exists = false
+    return route.fulfill({ status: state.remove })
+  })
+  await page.goto('/owner/facilities')
+  await page.getByRole('button', { name: 'Manage courts at ' + venue, exact: true }).click()
+  await page.getByRole('button', { name: 'Blackouts for North' }).click()
+  return state
+}
+
+test('owner blackouts validate, preserve conflict input and confirm deletion', async ({ page }, testInfo) => {
+  const state = await openBlackouts(page)
+  await expect(page.getByText('No blackouts for this court.')).toBeVisible()
+  await page.getByRole('button', { name: 'Add blackout' }).click()
+  await page.getByLabel('Start date').fill('2030-01-12')
+  await page.getByLabel('Start hour').selectOption('22:00')
+  await page.getByLabel('End date').fill('2030-01-12')
+  await page.getByLabel('End hour').selectOption('06:00')
+  await page.getByLabel('Reason').fill('Resurfacing')
+  const submit = page.getByRole('button', { name: 'Create blackout' })
+  await submit.click()
+  await expect(page.getByRole('alert')).toContainText('after the start')
+  expect(state.writes).toHaveLength(0)
+  await page.getByLabel('End date').fill('2030-01-14')
+  state.post = 409
+  await submit.click()
+  await expect(page.getByRole('alert')).toContainText('overlaps')
+  await expect(page.getByLabel('Reason')).toHaveValue('Resurfacing')
+  await page.locator('.blackout-dialog').screenshot({ path: testInfo.outputPath('form.png') })
+  state.post = 201
+  await submit.click()
+  await expect(page.getByText('Blackout added.')).toBeVisible()
+  await expect(page.locator('.blackout-interval')).toContainText('12 Jan 2030, 22:00 GMT+11')
+  await page.getByRole('button', { name: 'Remove', exact: true }).click()
+  await page.keyboard.press('Escape')
+  expect(state.writes).toEqual(['POST', 'POST'])
+  await page.getByRole('button', { name: 'Remove', exact: true }).click()
+  await page.getByRole('button', { name: 'Confirm removal' }).click()
+  await expect(page.getByText('No blackouts for this court.')).toBeVisible()
+  expect(state.writes).toEqual(['POST', 'POST', 'DELETE'])
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Blackouts for North' })).toBeFocused()
+})
+
+test('owner blackouts preserve a rejected draft and retry only the list after a successful save', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 760 })
+  const state = await openBlackouts(page)
+  await page.getByRole('button', { name: 'Add blackout' }).click()
+  await page.getByLabel('Start date').fill('2030-01-12')
+  await page.getByLabel('Start hour').selectOption('22:00')
+  await page.getByLabel('End date').fill('2030-01-14')
+  await page.getByLabel('End hour').selectOption('06:00')
+  await page.getByLabel('Reason').fill('Resurfacing')
+  expect(await page.locator('.blackout-dialog').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  state.post = 400
+  await page.getByRole('button', { name: 'Create blackout' }).click()
+  await expect(page.getByRole('alert')).toContainText('daylight saving')
+  await expect(page.getByLabel('Start hour')).toHaveValue('22:00')
+  state.post = 201
+  let release!: () => void
+  state.wait = new Promise<void>(resolve => { release = resolve })
+  await page.getByRole('button', { name: 'Create blackout' }).click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Saving…' })).toBeDisabled()
+  state.read = 503
+  release()
+  await expect(page.getByText('Blackout added.')).toBeVisible()
+  await expect(page.getByRole('alert')).toContainText('Unable to load')
+  state.read = 200
+  await page.getByRole('button', { name: 'Reload blackouts' }).click()
+  await expect(page.getByRole('button', { name: 'Remove', exact: true })).toBeVisible()
+  expect(state.writes).toEqual(['POST', 'POST'])
+})
+
+test('owner blackouts on mobile allow inactive removal and recover from stale data', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const state = await openBlackouts(page, true)
+  await expect(page.getByText(/Activate both/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Add blackout' })).toHaveCount(0)
+  const dialog = page.locator('.blackout-dialog')
+  expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await dialog.screenshot({ path: testInfo.outputPath('inactive.png') })
+  await page.getByRole('button', { name: 'Remove', exact: true }).click()
+  state.remove = 404
+  await page.getByRole('button', { name: 'Confirm removal' }).click()
+  await expect(page.getByRole('alert')).toContainText('no longer exists')
+  state.read = 403
+  await page.getByRole('button', { name: 'Reload blackouts' }).click()
+  await expect(page.getByRole('alert')).toContainText('permission')
+  state.read = 200
+  state.exists = false
+  await page.getByRole('button', { name: 'Reload blackouts' }).click()
+  await expect(page.getByText('No blackouts for this court.')).toBeVisible()
+  expect(state.writes).toEqual(['DELETE'])
+})
+
 async function signIn(page: Page) {
   await page.goto('/login')
   await page.getByLabel('Email', { exact: true }).fill('owner@example.com')

@@ -195,6 +195,19 @@
 .owner-hours-day-error { grid-column: 1 / -1; margin: 0; }
 .owner-hours-confirm { margin: 16px 0; padding: 12px; background: #f8f0e5; border-radius: 6px; line-height: 1.6; }
 .owner-hours-actions, .owner-hours-discard-actions { flex-wrap: wrap; }
+.blackout-dialog { overflow-wrap: anywhere; font-size: 14px; }
+.blackout-dialog .owner-dialog-intro { max-width: none; margin-bottom: 16px; }
+.blackout-dialog fieldset { min-width: 0; padding: 0; margin: 0; border: none; }
+.blackout-dialog .owner-dialog-actions { flex-wrap: wrap; }
+.blackout-time { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(92px, 1fr); gap: 12px; }
+.blackout-time input, .blackout-time select { min-width: 0; padding-inline: 7px; }
+.blackout-note { margin: 12px 0 18px; font-size: 13px; color: #53634f; }
+.blackout-list { list-style: none; margin: 14px 0 0; padding: 0; }
+.blackout-list li { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 10px; padding-block: 14px; border-top: 1px solid #dce4d0; }
+.blackout-interval { display: grid; font-variant-numeric: tabular-nums; font-size: 13px; }
+.blackout-interval time:first-child { font-weight: 650; }
+.blackout-list .owner-button { padding-inline: 12px; }
+@media (max-width: 380px) { .blackout-time { grid-template-columns: 1fr; gap: 0; } }
 .owner-hours-discard-actions { display: flex; gap: 8px; margin-top: 12px; }
 @media (max-width: 480px) {
   .owner-hours-day { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }

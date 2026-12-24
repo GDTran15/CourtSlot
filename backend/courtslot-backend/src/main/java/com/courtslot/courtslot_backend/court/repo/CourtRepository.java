@@ -33,6 +33,8 @@ public interface CourtRepository extends JpaRepository<Court, UUID> {
 
     List<Court> findAllByFacility_IdOrderByNumberAsc(UUID facilityId);
 
+    List<Court> findAllByStatusAndFacility_IdOrderByNumberAsc(CourtStatus status, UUID facilityId);
+
     List<Court> findAllByStatusAndFacility_Id(CourtStatus status, UUID facilityId);
 
 

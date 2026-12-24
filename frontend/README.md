@@ -72,13 +72,17 @@ Tài liệu: https://reactrouter.com/start/declarative/installation
 
 ## Public browsing
 
-Guests and customers can open `/facilities` or select **Browse facilities** from the homepage/header. The directory offers server pagination, facility details, court lists, individual court details and read-only weekly hours in the facility timezone. `/booking` now redirects to this directory. No sign-in is required to browse; online reservations and live availability are not implemented. Court sport/currency metadata is not supplied by the current public response. Read the [public browsing guide](docs/public-browsing-guide.md) for routes and implementation details.
+Guests and customers can open `/facilities` or select **Browse facilities** from the homepage. The directory includes facility details, courts and weekly hours. `/booking` redirects to the directory. Public court data omits sport and currency. Read the [public browsing guide](docs/public-browsing-guide.md) for routes and implementation details.
+
+Open a facility to see seven dates starting today in its timezone. Drag up or down in one court column to select up to four consecutive hours. Alternatively, tap or use Enter or Space on a start time and adjust the duration below the grid. **Refresh availability** rechecks the selection. **Continue** reviews the time locally without reserving it.
 
 ## Owner workspace
 
 **Opening hours** on My facilities now reads and replaces a facility's weekly schedule. It supports seven labelled weekdays, local-time validation, closed days, booking-conflict feedback, closing-all confirmation and guarded save/reload behavior. Inactive facilities display the existing GET limitation and require activation before this editor can load their saved hours. Read the [weekly-hours guide](docs/weekly-hours-guide.md) for the flow and implementation.
 
-Owners can select **Add court** on a facility to create a court with a name, positive court number, sport (Badminton/Pickleball), and price per hour. The form sends `POST /api/v1/court/facility/{facilityId}` and accepts its empty 201 response. Zero prices are allowed; duplicate court numbers produce contextual feedback. Entries are preserved on failure and repeated submission is blocked while saving. Inactive facilities can also receive courts, with a notice that they remain hidden publicly. Court listing/editing/status management is not included in this create-only frontend. Read [the create-court walkthrough](docs/create-court-guide.md) to follow the implementation.
+Owners can select **Add court** on a facility to create a court with a name, positive court number, sport (Badminton/Pickleball), and price per hour. The form sends `POST /api/v1/court/facility/{facilityId}` and accepts its empty 201 response. Zero prices are allowed. Duplicate court numbers produce contextual feedback. Entries are preserved on failure and repeated submission is blocked while saving. Inactive facilities can also receive courts, with a notice that they remain hidden publicly. Read [the create-court walkthrough](docs/create-court-guide.md) to follow the implementation.
+
+Go to **My facilities → Manage courts → Blackouts** to view or remove a court's blocked periods. Choose **Add blackout** when both the facility and court are active. Select whole hours in the facility timezone and provide a reason of up to 255 characters. The backend checks daylight saving changes and conflicts with confirmed bookings or other blackouts. The list response includes dates and times only. Review the court and interval before confirming removal. If a refresh fails after saving, **Reload blackouts** fetches the list again without resubmitting the change.
 
 Sign in with an existing backend account that has `ROLE_OWNER`. Registration creates a customer account; the frontend does not assign owner permissions.
 

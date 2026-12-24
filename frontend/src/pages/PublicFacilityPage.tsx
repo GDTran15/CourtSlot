@@ -6,6 +6,7 @@ import { usePublicResource } from '../components/public/usePublicResource'
 import { Loading, ReadError } from '../components/public/ReadState'
 import PublicHours from '../components/public/PublicHours'
 import CourtCard from '../components/court/CourtCard'
+import Availability from '../components/availability/Availability'
 
 function CourtDetail({ courtId }: { courtId: string }) {
   const load = useCallback((signal: AbortSignal) => getPublicCourt(courtId, signal), [courtId])
@@ -51,6 +52,7 @@ function FacilityContent({ facility, courtId }: { facility: PublicFacility; cour
       <p className="public-facility-address">{facility.address}</p>
       <p className="public-facility-zone">Facility timezone <strong>{facility.timezone}</strong></p>
     </header>
+    {!courtId && <Availability facilityId={facility.id} timezone={facility.timezone} />}
     <div className="public-detail-grid"><Courts facilityId={facility.id} courtId={courtId} /><PublicHours facilityId={facility.id} timezone={facility.timezone} /></div>
   </>
 }
