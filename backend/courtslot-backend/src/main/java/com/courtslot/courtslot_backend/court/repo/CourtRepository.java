@@ -20,6 +20,8 @@ public interface CourtRepository extends JpaRepository<Court, UUID> {
     List<UUID> findIdsByFacilityId(@Param("facilityId") UUID facilityId);
 
 
+    boolean existsByIdAndStatus(UUID id, CourtStatus status);
+
     boolean existsByNumberAndFacility_Id(Integer number, UUID facilityId);
 
     boolean existsByNumberAndFacility_IdAndIdNot(Integer number, UUID facilityId, UUID id);
