@@ -1,6 +1,7 @@
 package com.courtslot.courtslot_backend.court.model;
 
 import com.courtslot.courtslot_backend.booking.model.Booking;
+import com.courtslot.courtslot_backend.booking.model.BookingItem;
 import com.courtslot.courtslot_backend.facility.model.Facility;
 import jakarta.persistence.*;
 import lombok.*;
@@ -39,7 +40,7 @@ public class Court {
 
 
     @OneToMany(mappedBy = "court")
-    private List<Booking> bookings;
+    private List<BookingItem> bookingItems;
 
     @Column(nullable = false, length = 255)
     private String name;

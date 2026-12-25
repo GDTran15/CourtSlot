@@ -1,6 +1,7 @@
 package com.courtslot.courtslot_backend.court.service;
 
 import com.courtslot.courtslot_backend.booking.model.BookingStatus;
+import com.courtslot.courtslot_backend.booking.repo.BookingItemRepository;
 import com.courtslot.courtslot_backend.booking.repo.BookingRepository;
 import com.courtslot.courtslot_backend.court.dto.request.CourtChangeStatusRequest;
 import com.courtslot.courtslot_backend.court.dto.request.CourtRequest;
@@ -40,6 +41,8 @@ public class CourtServiceImpl implements CourtService{
     private final CourtMapper courtMapper;
 
     private final BookingRepository bookingRepository;
+
+    private final BookingItemRepository bookingItemRepository;
 
     private final Clock clock;
 
@@ -103,7 +106,7 @@ public class CourtServiceImpl implements CourtService{
         }
 
         if (request.status() == CourtStatus.INACTIVE
-                && bookingRepository.existsUnfinishedBookingByCourt(id, BookingStatus.CONFIRMED, clock.instant())) {
+                && bookingItemRepository.existsUnfinishedBookingByCourt(id, BookingStatus.CONFIRMED, clock.instant())) {
             throw new CourtDeactivationNotAllowedException(
                     "Cannot deactivate a court with confirmed bookings that have not ended");
         }

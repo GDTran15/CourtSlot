@@ -1,6 +1,7 @@
 package com.courtslot.courtslot_backend.facility.service;
 
 import com.courtslot.courtslot_backend.booking.model.BookingStatus;
+import com.courtslot.courtslot_backend.booking.repo.BookingItemRepository;
 import com.courtslot.courtslot_backend.booking.repo.BookingRepository;
 import com.courtslot.courtslot_backend.court.repo.CourtBlackoutRepository;
 import com.courtslot.courtslot_backend.court.repo.CourtRepository;
@@ -51,6 +52,7 @@ public class FacilityServiceImp implements FacilityService{
     private final CourtRepository courtRepository;
     private final AppUserRepository appUserRepository;
     private final BookingRepository bookingRepository;
+    private final BookingItemRepository bookingItemRepository;
     private final CourtBlackoutRepository blackoutRepository;
     private final Clock clock;
 
@@ -96,7 +98,7 @@ public class FacilityServiceImp implements FacilityService{
         if (StringUtils.hasText(request.address())) facility.setAddress(request.address());
         if (StringUtils.hasText(request.area())) facility.setArea(request.area());
         if (StringUtils.hasText(request.timezone()) && !request.timezone().equals(facility.getTimezone())) {
-            if (bookingRepository.existsByCourt_Facility_Id(id) || blackoutRepository.existsByCourt_Facility_Id(id)) {
+            if (bookingItemRepository.existsByCourt_Facility_Id(id) || blackoutRepository.existsByCourt_Facility_Id(id)) {
                 throw new FacilityTimezoneChangeNotAllowedException(
                         "Facility timezone cannot change after booking or blackout history exists");
             }
@@ -131,7 +133,7 @@ public class FacilityServiceImp implements FacilityService{
         }
 
         if (request.status() == FacilityStatus.INACTIVE
-                && bookingRepository.existsUnfinishedBookingByFacility(id, BookingStatus.CONFIRMED, clock.instant())) {
+                && bookingItemRepository.existsUnfinishedBookingByFacility(id, BookingStatus.CONFIRMED, clock.instant())) {
             throw new FacilityUnableToInactiveException("There are currently CONFIRMED bookings");
         }
 
@@ -173,7 +175,7 @@ public class FacilityServiceImp implements FacilityService{
         facilityHoursRules.protectBookings(ZoneId.of(facility.getTimezone()),
                 existing,
                 proposed,
-                bookingRepository.findUnfinishedIntervalsByFacility(id, BookingStatus.CONFIRMED, now));
+                bookingItemRepository.findUnfinishedIntervalsByFacility(id, BookingStatus.CONFIRMED, now));
 
         for (FacilityHour hours : List.copyOf(existing.values())) {
             if (!proposed.containsKey(hours.getDayOfWeek())) {

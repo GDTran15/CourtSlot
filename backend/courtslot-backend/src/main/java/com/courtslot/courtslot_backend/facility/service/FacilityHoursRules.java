@@ -1,6 +1,6 @@
 package com.courtslot.courtslot_backend.facility.service;
 
-import com.courtslot.courtslot_backend.booking.repo.BookingRepository.BookingInterval;
+import com.courtslot.courtslot_backend.booking.repo.BookingItemRepository.BookingInterval;
 import com.courtslot.courtslot_backend.exception.FacilityHoursConflictException;
 import com.courtslot.courtslot_backend.exception.InvalidFacilityHoursException;
 import com.courtslot.courtslot_backend.facility.dto.request.FacilityHoursRequest;

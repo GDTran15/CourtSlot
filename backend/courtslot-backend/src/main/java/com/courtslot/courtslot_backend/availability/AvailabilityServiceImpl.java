@@ -4,7 +4,9 @@ import com.courtslot.courtslot_backend.availability.dto.response.AvailabilityRes
 import com.courtslot.courtslot_backend.availability.dto.response.CourtTimeAvailability;
 import com.courtslot.courtslot_backend.availability.dto.response.Slot;
 import com.courtslot.courtslot_backend.booking.model.Booking;
+import com.courtslot.courtslot_backend.booking.model.BookingItem;
 import com.courtslot.courtslot_backend.booking.model.BookingStatus;
+import com.courtslot.courtslot_backend.booking.repo.BookingItemRepository;
 import com.courtslot.courtslot_backend.booking.repo.BookingRepository;
 import com.courtslot.courtslot_backend.court.model.Court;
 import com.courtslot.courtslot_backend.court.model.CourtBlackout;
@@ -45,7 +47,7 @@ public class AvailabilityServiceImpl implements AvailabilityService {
     private final FacilityHoursRepository facilityHoursRepository;
     private final CourtRepository courtRepository;
     private final CourtBlackoutRepository courtBlackoutRepository;
-    private final BookingRepository bookingRepository;
+    private final BookingItemRepository bookingItemRepository;
 
     @Override
     @Transactional(isolation = Isolation.REPEATABLE_READ, readOnly = true)
@@ -109,11 +111,11 @@ public class AvailabilityServiceImpl implements AvailabilityService {
                     .add(new TimeRange(blackout.getStartsAt(), blackout.getEndsAt()));
         }
 
-        List<Booking> bookings = bookingRepository.findBookingByStatusAndCourtIdsAndTimeRange(
+        List<BookingItem> bookingItems = bookingItemRepository.findBookingItemByStatusAndCourtIdsAndTimeRange(
                 courtIds, BookingStatus.CONFIRMED, hours.start(), hours.end());
-        for (Booking booking : bookings) {
-            blocked.computeIfAbsent(booking.getCourt().getId(), id -> new ArrayList<>())
-                    .add(new TimeRange(booking.getStartsAt(), booking.getEndsAt()));
+        for (BookingItem bookingItem : bookingItems) {
+            blocked.computeIfAbsent(bookingItem.getCourt().getId(), id -> new ArrayList<>())
+                    .add(new TimeRange(bookingItem.getStartsAt(), bookingItem.getEndsAt()));
         }
         return blocked;
     }

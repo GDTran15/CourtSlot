@@ -1,6 +1,7 @@
 package com.courtslot.courtslot_backend.court.service;
 
 import com.courtslot.courtslot_backend.booking.model.BookingStatus;
+import com.courtslot.courtslot_backend.booking.repo.BookingItemRepository;
 import com.courtslot.courtslot_backend.booking.repo.BookingRepository;
 import com.courtslot.courtslot_backend.court.dto.request.BlackoutRequest;
 import com.courtslot.courtslot_backend.court.dto.response.BlackoutResponse;
@@ -40,6 +41,7 @@ public class BlackoutServiceImpl implements BlackoutService {
     private final TimeValidator timeValidator;
     private final BookingRepository bookingRepository;
     private final CourtBlackoutRepository courtBlackoutRepository;
+    private final BookingItemRepository bookingItemRepository;
 
     @Override
     @Transactional
@@ -59,7 +61,7 @@ public class BlackoutServiceImpl implements BlackoutService {
         Instant end = timeValidator.resolveHour(request.endsAt(), zone);
         timeValidator.validateRange(start, end);
 
-        if (bookingRepository.existsOverlappingBooking(courtId, BookingStatus.CONFIRMED, start, end)
+        if (bookingItemRepository.existsOverlappingBooking(courtId, BookingStatus.CONFIRMED, start, end)
                 || courtBlackoutRepository.existsOverlappingBlackout(courtId, start, end)) {
             throw new BlackoutConflictException("Court already has a booking or blackout in this interval");
         }

@@ -8,8 +8,11 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import java.awt.print.Book;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 @Getter
@@ -29,15 +32,7 @@ public class Booking {
     @JoinColumn(name = "customer_id", nullable = false)
     private AppUser customer;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "court_id", nullable = false)
-    private Court court;
 
-    @Column(name = "starts_at", nullable = false)
-    private Instant startsAt;
-
-    @Column(name = "ends_at", nullable = false)
-    private Instant endsAt;
 
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.NAMED_ENUM)
@@ -66,4 +61,14 @@ public class Booking {
 
     @Column(name = "cancelled_at")
     private Instant cancelledAt;
+
+    @OneToMany(mappedBy = "booking")
+    List<BookingItem> bookingItems = new ArrayList<>();
+
+    public void addBookingItem(BookingItem bookingItem){
+        this.bookingItems.add(bookingItem);
+        bookingItem.setBooking(this);
+    }
+
+
 }
