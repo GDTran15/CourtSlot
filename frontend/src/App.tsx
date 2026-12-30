@@ -19,8 +19,8 @@ export default function App() {
       <Route path="/" element={<HomePage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignUpPage />} />
-      <Route path='/booking' element={<BookingPage/>}/>
       <Route element={<PublicLayout />}>
+        <Route path="/booking" element={<BookingPage />} />
         <Route path="/facilities" element={<PublicFacilitiesPage />} />
         <Route path="/facilities/:facilityId" element={<PublicFacilityPage />} />
         <Route path="/facilities/:facilityId/courts/:courtId" element={<PublicFacilityPage />} />

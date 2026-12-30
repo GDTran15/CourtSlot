@@ -1,7 +1,7 @@
 import { ApiError } from './http.ts'
 import { publicRequest } from './public.ts'
 
-export type Slot = { startsAt: string; endsAt: string; available: boolean }
+export type Slot = { startsAt: string; endsAt: string; available: boolean; added?: boolean }
 export type Court = { courtId: string; courtName: string; courtNumber: number; slots: Slot[] }
 export type Schedule = { timezone: string; courts: Court[] }
 

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { getAvailability } from '../src/api/availability.ts'
-import { selectRange, duration, validSelection } from '../src/components/availability/selection.ts'
+import { canStartBooking, selectRange, duration, validSelection } from '../src/components/availability/selection.ts'
 import { dateWindow, timeLabels } from '../src/components/availability/time.ts'
 
 const at = hour => new Date(Date.UTC(2026, 11, 24, hour)).toISOString()
@@ -65,4 +65,13 @@ test('public GET validates identity, orders slots and rejects ambiguous data', a
     { courts: [court, court] }, { courts: [{ ...court, slots: [slots[0], slots[0]] }] }]) {
     await assert.rejects(load({ ...data, ...change }), { status: 502 })
   }
+})
+
+test('booking window includes exactly one hour and seven elapsed days', () => {
+  const now = Date.parse(at(0))
+  assert.equal(canStartBooking(at(0), now), false)
+  assert.equal(canStartBooking(at(1), now + 1), false)
+  assert.equal(canStartBooking(at(1), now), true)
+  assert.equal(canStartBooking(at(168), now), true)
+  assert.equal(canStartBooking(at(168), now - 1), false)
 })

@@ -85,7 +85,7 @@ for (const mobile of [false, true]) test(`guest browses facilities courts and lo
   await expect(page).toHaveURL('/facilities/facility-0/courts/court-2')
   await expect(page.getByRole('heading', { name: 'Garden Court', exact: true })).toBeVisible()
   await expect(page.getByText('Currency is not specified for this rate.')).toBeVisible()
-  await expect(page.getByText(/Online reservations are not available yet/)).toBeVisible()
+  await expect(page.getByRole('link', { name: 'facility schedule' })).toBeVisible()
   await expect(page.getByRole('button', { name: /Book|Save|Edit|Activate/ })).toHaveCount(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await page.screenshot({ path: testInfo.outputPath('court.png'), fullPage: true })

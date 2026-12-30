@@ -59,9 +59,9 @@ export default function ScheduleGrid({ courts, time, selected, onSelect }: Props
           if (index === undefined) return <td key={court.courtId} className="av-gap" aria-label="No slot">—</td>
           const slot = court.slots[index]
           const active = selected?.courtId === court.courtId && ms >= Date.parse(selected.startsAt) && ms < Date.parse(selected.endsAt)
-          const label = !slot.available ? 'Unavailable' : active ? 'Selected' : 'Available'
+          const label = slot.added ? 'Added' : !slot.available ? 'Unavailable' : active ? 'Selected' : 'Available'
           return <td key={court.courtId} data-court={court.courtId} data-index={index}>
-            <button className="av-slot" disabled={!slot.available} aria-pressed={active}
+            <button className="av-slot" data-added={slot.added} disabled={!slot.available} aria-pressed={active}
               aria-label={`#${court.courtNumber} ${court.courtName}, ${time(slot.startsAt)} to ${time(slot.endsAt)}, ${label}`}
               onPointerDown={event => begin(event, court, index)}
               onPointerMove={extend}
@@ -73,7 +73,7 @@ export default function ScheduleGrid({ courts, time, selected, onSelect }: Props
                   onSelect(selectRange(court, index))
                 }
               }}>
-              <span aria-hidden="true">{active ? '✓' : slot.available ? '+' : '–'}</span> {label}
+              <span aria-hidden="true">{active || slot.added ? '✓' : slot.available ? '+' : '–'}</span> {label}
             </button>
           </td>
         })}

@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 
 async function setup(page: Page) {
   const state = { mode: 'open', wait: new Map<string, Promise<void>>(), requests: [] as string[] }
-  await page.clock.setFixedTime(new Date('2026-11-01T00:30:00Z'))
+  await page.clock.setFixedTime(new Date('2026-10-31T04:00:00Z'))
   const facility = { id: 'park', name: 'River Park Tennis', timezone: 'America/New_York',
     area: 'Brooklyn', address: '15 Park Lane', status: 'ACTIVE' }
   await page.route('**/api/v1/**', async route => {
@@ -20,7 +20,7 @@ async function setup(page: Page) {
     await state.wait.get(date)
     if (state.mode === 'error') return route.fulfill({ status: 500, json: {} })
     if (state.mode === 'closed') return route.fulfill({ status: 404, json: { detail: 'Facility hour not found' } })
-    const at = (index: number) => new Date(Date.parse(date + 'T04:00:00Z') + index * 3600000).toISOString()
+    const at = (index: number) => new Date(Date.parse(date + (date === '2026-10-31' ? 'T05:00:00Z' : 'T04:00:00Z')) + index * 3600000).toISOString()
     const courts = ['North', 'South', 'Garden', 'Terrace'].map((courtName, i) => ({
       courtId: 'c' + i, courtName, courtNumber: i + 1,
       slots: Array.from({ length: 7 }, (_, j) => ({ startsAt: at(j), endsAt: at(j + 1),

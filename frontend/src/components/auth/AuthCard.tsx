@@ -1,5 +1,5 @@
 ﻿import { useState } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import type { FormEvent } from 'react'
 import { register } from '../../api/register'
 import { auth } from '../../api/auth'
@@ -14,6 +14,8 @@ export default function AuthCard({ mode }: AuthCardProps) {
   const isSignUp = mode === 'signup'
   const session = useSession()
   const navigate = useNavigate()
+  const { state } = useLocation()
+  const review = state?.review?.draft?.items?.length ? state.review : undefined
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -33,7 +35,7 @@ export default function AuthCard({ mode }: AuthCardProps) {
         setNotice('Account created successfully. Your account is ready for sign-in.')
       } else {
         const user = await auth.login(credentials)
-        navigate(user?.isOwner ? '/owner' : '/', { replace: true })
+        navigate(user?.isOwner ? '/owner' : review ? '/booking' : '/', { replace: true, state: review })
       }
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Unable to create your account. Please try again.')
@@ -42,7 +44,7 @@ export default function AuthCard({ mode }: AuthCardProps) {
     }
   }
 
-  if (session.user) return <Navigate to={session.user.isOwner ? '/owner' : '/'} replace />
+  if (session.user) return <Navigate to={session.user.isOwner ? '/owner' : review ? '/booking' : '/'} state={review} replace />
 
   return (
     <main className="auth-page">
@@ -74,7 +76,7 @@ export default function AuthCard({ mode }: AuthCardProps) {
       </section>
       <p className="auth-switch">
         {isSignUp ? 'Already have an account? ' : 'New to CourtSlot? '}
-        <Link to={isSignUp ? '/login' : '/signup'}>{isSignUp ? 'Sign In' : 'Sign Up'}</Link>
+        <Link state={state} to={isSignUp ? '/login' : '/signup'}>{isSignUp ? 'Sign In' : 'Sign Up'}</Link>
       </p>
       <Link className="auth-back" to="/">← Back to home</Link>
     </main>

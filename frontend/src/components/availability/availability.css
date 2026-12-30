@@ -1,4 +1,5 @@
 .av { font-size: 14px; }
+.av-cutoff { margin-bottom: 12px; color: #486353; font-size: 14px; }
 .av-hint { display: none; }
 .av .public-section-heading { flex-wrap: wrap; gap: 6px; margin: 24px 0 16px; align-items: baseline; }
 .av-dates { display: grid; grid-template-columns: repeat(7, minmax(84px, 1fr)); gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 8px; }
@@ -40,3 +41,9 @@
   .av-tools p { flex: 1 1 150px; }
   .av-tools button { padding-inline: 9px; }
 }
+
+.av-scroll .av-slot[data-added=true] { background: #d8ed9a; color: #214f3e; }
+.av-basket { margin-top: 16px; padding: 18px; background: #fffefa; border: 1px solid #cbd8c2; border-radius: 12px; }
+.av-basket > div { display: flex; justify-content: space-between; gap: 10px; align-items: center; border-bottom: 1px solid #dce4d5; padding: 8px 0; overflow-wrap: anywhere; }
+.av-basket .public-inline-link { color: #214f3e; border: none; background: transparent; min-height: 40px; }
+.av-basket .public-button { margin-top: 14px; }

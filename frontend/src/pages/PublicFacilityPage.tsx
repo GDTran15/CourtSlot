@@ -8,7 +8,7 @@ import PublicHours from '../components/public/PublicHours'
 import CourtCard from '../components/court/CourtCard'
 import Availability from '../components/availability/Availability'
 
-function CourtDetail({ courtId }: { courtId: string }) {
+function CourtDetail({ courtId, facilityId }: { courtId: string; facilityId: string }) {
   const load = useCallback((signal: AbortSignal) => getPublicCourt(courtId, signal), [courtId])
   const { data, loading, error, reload } = usePublicResource(`court-${courtId}`, load)
   if (loading) return <Loading>Loading court details…</Loading>
@@ -19,7 +19,7 @@ function CourtDetail({ courtId }: { courtId: string }) {
     <h2 id="court-detail-title">{data.name}</h2>
     <dl className="public-rate"><dt>Hourly rate</dt><dd>{priceLabel(data.price)}<span>per hour</span></dd></dl>
     <p className="public-rate-note">Currency is not specified for this rate.</p>
-    <div className="public-booking-note"><strong>Get to know your court</strong><p>Check the facility's weekly opening hours before planning your visit. Online reservations are not available yet.</p></div>
+    <div className="public-booking-note"><strong>Get to know your court</strong><p>Choose a time on the <Link className="public-inline-link" to={`/facilities/${encodeURIComponent(facilityId)}`}>facility schedule</Link> to book this court.</p></div>
   </article>
 }
 
@@ -34,14 +34,13 @@ function Courts({ facilityId, courtId }: { facilityId: string; courtId?: string 
     {loading && <Loading>Loading courts…</Loading>}
     {error && <ReadError error={error} resource="courts" onRetry={reload} />}
     {data && (courtId ? (data.some(court => court.id === courtId)
-      ? <CourtDetail key={courtId} courtId={courtId} />
+      ? <CourtDetail facilityId={facilityId} key={courtId} courtId={courtId} />
       : <div className="public-state public-empty"><h3>Court unavailable</h3><p role="alert">This court is not available at this facility.</p>
         <button className="public-button public-button-outline" onClick={reload}>Refresh courts</button></div>)
       : data.length === 0 ? <div className="public-state public-empty"><h3>No courts to show yet</h3><p>Check back for courts at this facility.</p>
         <button className="public-button public-button-outline" onClick={reload}>Refresh courts</button></div>
         : <div className="public-courts-list">{data.map(court => <CourtCard key={court.id} court={court} facilityId={facilityId} />)}
           <p className="public-rate-note">Rates are per hour. Currency is not specified.</p>
-          <p className="public-booking-note">Explore court details and opening hours. Online reservations are not available yet.</p>
         </div>)}
   </section>
 }
@@ -52,7 +51,7 @@ function FacilityContent({ facility, courtId }: { facility: PublicFacility; cour
       <p className="public-facility-address">{facility.address}</p>
       <p className="public-facility-zone">Facility timezone <strong>{facility.timezone}</strong></p>
     </header>
-    {!courtId && <Availability facilityId={facility.id} timezone={facility.timezone} />}
+    {!courtId && <Availability name={facility.name} facilityId={facility.id} timezone={facility.timezone} />}
     <div className="public-detail-grid"><Courts facilityId={facility.id} courtId={courtId} /><PublicHours facilityId={facility.id} timezone={facility.timezone} /></div>
   </>
 }

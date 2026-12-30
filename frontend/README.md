@@ -72,9 +72,11 @@ Tài liệu: https://reactrouter.com/start/declarative/installation
 
 ## Public browsing
 
-Guests and customers can open `/facilities` or select **Browse facilities** from the homepage. The directory includes facility details, courts and weekly hours. `/booking` redirects to the directory. Public court data omits sport and currency. Read the [public browsing guide](docs/public-browsing-guide.md) for routes and implementation details.
+Guests and customers can open `/facilities` or select **Browse facilities** from the homepage. The directory includes facility details, courts and weekly hours. `/booking` opens the review page with a selection and redirects to the directory without one. Public court data omits sport and currency. Read the [public browsing guide](docs/public-browsing-guide.md) for routes and implementation details.
 
-Open a facility to see seven dates starting today in its timezone. Drag up or down in one court column to select up to four consecutive hours. Alternatively, tap or use Enter or Space on a start time and adjust the duration below the grid. **Refresh availability** rechecks the selection. **Continue** reviews the time locally without reserving it.
+Open a facility to see seven dates starting today in its timezone. The schedule disables starts less than 60 minutes away and shows the first available start in facility time. Drag up or down in one court column to select up to four consecutive hours. Alternatively, tap or use Enter or Space on a start time and adjust the duration below the grid. **Refresh availability** rechecks the selection. **Add another time** saves the range while you choose more times at the same facility. **Continue** reviews all selected times and estimated prices.
+
+Sign in as a customer and select **Confirm booking** to reserve. The receipt shows the booking reference and final price. If the response is interrupted, use **Retry booking** on the same review page, even after a reload. This reuses the original request key.
 
 ## Owner workspace
 

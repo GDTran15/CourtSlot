@@ -4,6 +4,11 @@ import type { Court } from '../../api/availability.ts'
 export type Selection = { courtId: string; startsAt: string; endsAt: string }
 export const MAX_HOURS = 4
 
+export function canStartBooking(startsAt: string, now: number) {
+  const lead = Date.parse(startsAt) - now
+  return lead >= HOUR && lead <= 7 * 24 * HOUR
+}
+
 export function duration(range: Selection) {
   return (Date.parse(range.endsAt) - Date.parse(range.startsAt)) / HOUR
 }
