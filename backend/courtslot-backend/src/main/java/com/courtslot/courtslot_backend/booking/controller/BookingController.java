@@ -5,6 +5,10 @@ import com.courtslot.courtslot_backend.booking.dto.response.BookingResponse;
 import com.courtslot.courtslot_backend.booking.service.BookingService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -47,6 +51,14 @@ public class BookingController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void cancelBooking(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
         bookingService.cancelBooking(customerId(jwt), id);
+    }
+
+
+    @GetMapping()
+    public PagedModel<BookingResponse> getHistoryBooking(@PageableDefault(size = 20, page = 0, sort = {"createdAt"} , direction = Sort.Direction.DESC)
+                                          Pageable pageable, @AuthenticationPrincipal Jwt jwt){
+        UUID ownerId = customerId(jwt);
+        return new PagedModel<>(bookingService.getHistoryBooking(pageable,ownerId));
     }
 
     private static UUID customerId(Jwt jwt) {

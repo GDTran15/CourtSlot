@@ -61,8 +61,10 @@ public class FacilityController {
     }
 
     @GetMapping("/owner/facilities")
-    public PagedModel<FacilityResponse> getOwnerFacilities(@PageableDefault(size = 20, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC)
-                                                                   Pageable pageable, @AuthenticationPrincipal Jwt jwt) {
+    public PagedModel<FacilityResponse> getOwnerFacilities(
+            @PageableDefault(size = 20, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC)
+                                                                   Pageable pageable,
+            @AuthenticationPrincipal Jwt jwt) {
         UUID ownerId = UUID.fromString(jwt.getClaimAsString("user_id"));
         return new PagedModel<>(facilityService.getOwnFacilities(pageable, ownerId));
     }

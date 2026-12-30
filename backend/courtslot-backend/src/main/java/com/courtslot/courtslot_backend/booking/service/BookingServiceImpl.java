@@ -32,6 +32,8 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -124,6 +126,12 @@ public class BookingServiceImpl implements BookingService {
             throw new BookingConflictException("Cancel at least one hour before the first court start.");
         }
         booking.cancel(now);
+    }
+
+    @Override
+    public Page<BookingResponse> getHistoryBooking(Pageable pageable, UUID ownerId) {
+        return bookingRepository.findAllByCustomer(userRepository.getReferenceById(ownerId),pageable)
+                .map(BookingResponse::from);
     }
 
     private static String fingerprint(List<BookingItemRequest> items) {

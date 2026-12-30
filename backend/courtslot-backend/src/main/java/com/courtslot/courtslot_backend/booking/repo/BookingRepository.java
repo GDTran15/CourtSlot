@@ -1,6 +1,9 @@
 package com.courtslot.courtslot_backend.booking.repo;
 
 import com.courtslot.courtslot_backend.booking.model.Booking;
+import com.courtslot.courtslot_backend.user.model.AppUser;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
@@ -16,4 +19,6 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
     Optional<UUID> findFacilityIdByBookingIdAndCustomerId(UUID bookingId, UUID customerId);
 
     Optional<Booking> findByIdAndCustomer_Id(UUID id, UUID customerId);
+
+    Page<Booking> findAllByCustomer(AppUser customer, Pageable pageable);
 }
