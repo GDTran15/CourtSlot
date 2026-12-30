@@ -23,7 +23,7 @@ class BookingEntityPostgresTest extends SchedulingPostgresSupport {
     @Autowired CourtRepository courts;
 
     private Booking reservation(Court court, Instant start) {
-        Booking booking = new Booking(customer);
+        Booking booking = new Booking(customer, Instant.now());
         booking.addBookingItem(court, start, start.plusSeconds(3600), court.getPricePerHour());
         return booking;
     }

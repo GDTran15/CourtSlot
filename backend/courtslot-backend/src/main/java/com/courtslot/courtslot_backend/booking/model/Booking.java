@@ -4,7 +4,6 @@ import com.courtslot.courtslot_backend.court.model.Court;
 import com.courtslot.courtslot_backend.user.model.AppUser;
 import jakarta.persistence.*;
 import lombok.*;
-import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -47,7 +46,6 @@ public class Booking {
     )
     private BigDecimal totalPrice;
 
-    @CreationTimestamp
     @Column(
             name = "created_at",
             nullable = false,
@@ -61,7 +59,8 @@ public class Booking {
     @OneToMany(mappedBy = "booking", cascade = CascadeType.PERSIST)
     private List<BookingItem> bookingItems = new ArrayList<>();
 
-    public Booking(AppUser customer) {
+    public Booking(AppUser customer, Instant createdAt) {
+        this.createdAt = Objects.requireNonNull(createdAt);
         this.customer = Objects.requireNonNull(customer);
         this.status = BookingStatus.CONFIRMED;
         this.totalPrice = BigDecimal.ZERO;

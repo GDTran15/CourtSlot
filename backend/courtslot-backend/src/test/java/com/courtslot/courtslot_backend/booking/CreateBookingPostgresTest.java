@@ -4,6 +4,8 @@ import com.courtslot.courtslot_backend.facility.model.Facility;
 import com.courtslot.courtslot_backend.schedule.SchedulingPostgresSupport;
 import com.courtslot.courtslot_backend.security.CustomUserDetails;
 import com.courtslot.courtslot_backend.user.model.Role;
+import jakarta.persistence.EntityManager;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -11,6 +13,7 @@ import tools.jackson.databind.ObjectMapper;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import java.sql.Timestamp;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CyclicBarrier;
@@ -18,9 +21,12 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 class CreateBookingPostgresTest extends SchedulingPostgresSupport {
+    @Autowired
+    private EntityManager entityManager;
     private String access;
     private final ObjectMapper json = new ObjectMapper();
 
@@ -215,5 +221,84 @@ class CreateBookingPostgresTest extends SchedulingPostgresSupport {
             assertEquals(1, count("idempotency_requests"));
             return results;
         }
+    }
+
+    private MockHttpServletResponse cancel(String jwt, UUID id) throws Exception {
+        var request = patch("/api/v1/booking/{id}/cancel", id);
+        if (jwt != null) request.header("Authorization", "Bearer " + jwt);
+        return mvc.perform(request).andReturn().getResponse();
+    }
+
+    private int activeItems(UUID id) {
+        return jdbc.queryForObject("""
+                select count(*) from booking_items i join bookings b on b.id = i.booking_id
+                where b.id = ? and b.status = 'CONFIRMED' and b.cancelled_at is null and i.is_active
+                """, Integer.class, id);
+    }
+
+    @Test
+    void cancellationRequiresOwningCustomer() throws Exception {
+        UUID id = booking(courtId, "CONFIRMED", 7200, 10800);
+        String other = tokens.generateAccessToken(new CustomUserDetails(user(Role.CUSTOMER)));
+        assertProblem(cancel(null, id), 401, "Customer authentication required");
+        assertProblem(cancel("invalid", id), 401, "Customer authentication required");
+        assertProblem(cancel(token, id), 403, "Customer account required");
+        assertProblem(cancel(other, id), 404, "Booking not found");
+        assertProblem(cancel(access, UUID.randomUUID()), 404, "Booking not found");
+        assertEquals(1, activeItems(id));
+    }
+
+    @Test
+    void cancellationAtOneHourReleasesAllCourtsAndPreservesReceipts() throws Exception {
+        String[] items = {item(courtId, 4, 5), item(court(facility.getId(), 2), 1, 3)};
+        var original = submit(access, "original", items);
+        assertEquals(201, original.getStatus());
+        UUID id = UUID.fromString(json.readTree(original.getContentAsString()).get("bookingId").asString());
+        assertEquals(204, cancel(access, id).getStatus());
+        assertEquals(204, cancel(access, id).getStatus());
+        assertEquals(2, jdbc.queryForObject("""
+                select count(*) from bookings b join booking_items i on i.booking_id = b.id
+                where b.id = ? and b.status = 'CANCELLED' and b.cancelled_at = ? and b.total_price = 60
+                and not i.is_active and i.item_price in (20, 40)
+                """, Integer.class, id, Timestamp.from(NOW)));
+        assertEquals(original.getContentAsString(), submit(access, "original", items).getContentAsString());
+        String other = tokens.generateAccessToken(new CustomUserDetails(user(Role.CUSTOMER)));
+        assertEquals(201, submit(other, "replacement", items).getStatus());
+    }
+
+    @Test
+    void earliestItemInsideOneHourBlocksEntireCancellation() throws Exception {
+        UUID id = booking(courtId, "CONFIRMED", 7200, 10800);
+        jdbc.update("""
+                insert into booking_items (booking_id, court_id, starts_at, ends_at, item_price, is_active)
+                values (?, ?, ?, ?, 20, true)
+                """, id, court(facility.getId(), 2), Timestamp.from(NOW.plusSeconds(3599)),
+                Timestamp.from(NOW.plusSeconds(7199)));
+        assertProblem(cancel(access, id), 409, "Cancel at least one hour before the first court start.");
+        assertEquals(2, activeItems(id));
+    }
+
+    @Test
+    void concurrentCancellationPreservesFirstTimestampAfterWaitingForFacility() throws Exception {
+        UUID id = booking(courtId, "CONFIRMED", 7200, 10800);
+        Timestamp first = Timestamp.from(NOW.minusSeconds(10));
+        var retry = whileFacilityLocked(() -> cancel(access, id), () -> {
+            jdbc.update("update bookings set status = 'CANCELLED', cancelled_at = ? where id = ?", first, id);
+            jdbc.update("update booking_items set is_active = false where booking_id = ?", id);
+        });
+        assertEquals(204, retry.getStatus());
+        assertEquals(first, jdbc.queryForObject("select cancelled_at from bookings where id = ?", Timestamp.class, id));
+    }
+
+    @Test
+    void rollbackRestoresBookingAndItemsAfterFlush() {
+        UUID id = booking(courtId, "CONFIRMED", 7200, 10800);
+        new TransactionTemplate(transactionManager).executeWithoutResult(tx -> {
+            assertEquals(204, assertDoesNotThrow(() -> cancel(access, id)).getStatus());
+            entityManager.flush();
+            assertEquals(0, activeItems(id));
+            tx.setRollbackOnly();
+        });
+        assertEquals(1, activeItems(id));
     }
 }

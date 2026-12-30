@@ -15,6 +15,7 @@ import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.HandlerMethod;
 
@@ -49,8 +50,13 @@ public class GlobalHandlerException {
     @ExceptionHandler(RuntimeException.class)
     public ResponseEntity<ProblemDetail> handleUnexpectedFailure(RuntimeException ex, HandlerMethod handler) {
         // Preserve Spring's HTTP errors and other controllers' existing exception handling.
-        if (ex instanceof ErrorResponse || !BookingController.class.isAssignableFrom(handler.getBeanType())) {
+        if (ex instanceof ErrorResponse || ex instanceof org.springframework.beans.TypeMismatchException || !BookingController.class.isAssignableFrom(handler.getBeanType())) {
             throw ex;
+        }
+        if (handler.hasMethodAnnotation(PatchMapping.class)) {
+            log.error("Booking cancellation failed", ex);
+            return ResponseEntity.internalServerError().body(ProblemDetail.forStatusAndDetail(
+                    HttpStatus.INTERNAL_SERVER_ERROR, "Unable to cancel booking"));
         }
         return handleBookingCreationFailure(ex);
     }

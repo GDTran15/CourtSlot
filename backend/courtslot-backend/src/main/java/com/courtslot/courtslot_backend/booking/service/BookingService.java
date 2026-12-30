@@ -7,4 +7,6 @@ import java.util.UUID;
 
 public interface BookingService {
     BookingResponse createBooking(BookingRequest request, UUID customerId, String key);
+
+    void cancelBooking(UUID customerId, UUID bookingId);
 }

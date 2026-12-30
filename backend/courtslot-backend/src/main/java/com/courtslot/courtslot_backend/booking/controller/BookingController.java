@@ -6,11 +6,14 @@ import com.courtslot.courtslot_backend.booking.service.BookingService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import java.net.URI;
 import java.util.UUID;
 
 @RestController
@@ -20,16 +23,37 @@ public class BookingController {
     private final BookingService bookingService;
 
     @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    public BookingResponse createBooking(@RequestBody @Valid BookingRequest request,
-                                         @RequestHeader("Idempotency-Key") String key,
-                                         @AuthenticationPrincipal Jwt jwt) {
-        UUID customerId;
+    public ResponseEntity<BookingResponse> createBooking(
+            @RequestBody @Valid BookingRequest request,
+            @RequestHeader("Idempotency-Key") String key,
+            @AuthenticationPrincipal Jwt jwt) {
+
+        BookingResponse response = bookingService.createBooking(
+                request,
+                customerId(jwt),
+                key
+        );
+
+        URI location = ServletUriComponentsBuilder
+                .fromCurrentRequestUri()
+                .path("/{id}")
+                .buildAndExpand(response.bookingId())
+                .toUri();
+
+        return ResponseEntity.created(location).body(response);
+    }
+
+    @PatchMapping("/{id}/cancel")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void cancelBooking(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+        bookingService.cancelBooking(customerId(jwt), id);
+    }
+
+    private static UUID customerId(Jwt jwt) {
         try {
-            customerId = UUID.fromString(jwt.getClaimAsString("user_id"));
+            return UUID.fromString(jwt.getClaimAsString("user_id"));
         } catch (IllegalArgumentException | NullPointerException invalidClaim) {
             throw new BadCredentialsException("Invalid customer identity");
         }
-        return bookingService.createBooking(request, customerId, key);
     }
 }

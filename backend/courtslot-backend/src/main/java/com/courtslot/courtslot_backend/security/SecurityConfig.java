@@ -1,6 +1,7 @@
 package com.courtslot.courtslot_backend.security;
 
 
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -36,7 +37,10 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, JwtAuthenticationConverter jwtAuthenticationConverter,
             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver) throws Exception {
-      var booking = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/booking");
+      var paths = PathPatternRequestMatcher.withDefaults();
+      var booking = new OrRequestMatcher(
+              paths.matcher(HttpMethod.POST, "/api/v1/booking"),
+              paths.matcher(HttpMethod.PATCH, "/api/v1/booking/{id}/cancel"));
       var bearer = new BearerTokenAuthenticationEntryPoint();
       // Authentication errors occur before MVC. Preserve the bearer challenge and let advice render the body.
       AuthenticationEntryPoint entryPoint = (request, response, failure) -> {

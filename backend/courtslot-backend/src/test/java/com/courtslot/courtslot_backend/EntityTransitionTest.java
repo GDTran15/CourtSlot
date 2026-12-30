@@ -40,9 +40,9 @@ class EntityTransitionTest {
         var request = new IdempotencyRequest(user, "key", "hash");
         assertEquals(IdempotencyStatus.PROCESSING, request.getStatus());
         assertNull(request.getBooking());
-        var booking = new Booking(user);
+        var booking = new Booking(user, Instant.EPOCH);
         request.complete(booking);
-        assertThrows(IllegalStateException.class, () -> request.complete(new Booking(user)));
+        assertThrows(IllegalStateException.class, () -> request.complete(new Booking(user, Instant.EPOCH)));
         assertEquals(IdempotencyStatus.COMPLETED, request.getStatus());
         assertSame(booking, request.getBooking());
     }
