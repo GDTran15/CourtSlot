@@ -62,7 +62,7 @@ public interface BookingItemRepository extends JpaRepository<BookingItem, UUID> 
     @Query("""
     SELECT CASE WHEN COUNT(bi) > 0 THEN true ELSE false END
     FROM BookingItem bi
-    WHERE bi.id = :courtId
+    WHERE bi.court.id = :courtId
       AND bi.booking.status = :bookingStatus
       AND bi.endsAt > :now
     """)

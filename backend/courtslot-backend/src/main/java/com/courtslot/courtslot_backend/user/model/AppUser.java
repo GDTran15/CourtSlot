@@ -5,7 +5,8 @@ import com.courtslot.courtslot_backend.token.model.RefreshToken;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
+import lombok.AccessLevel;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
@@ -15,11 +16,11 @@ import java.util.List;
 import java.util.UUID;
 
 @Builder
-@Data
-@NoArgsConstructor
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
 @Table(name = "app_users")
-@AllArgsConstructor
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class AppUser {
 
     @Id
@@ -42,9 +43,11 @@ public class AppUser {
     @UpdateTimestamp
     private Instant updatedAt;
 
+    @Getter(AccessLevel.NONE)
     @OneToMany(mappedBy = "appUser")
     private List<RefreshToken> refreshTokenList;
 
+    @Getter(AccessLevel.NONE)
     @OneToMany(mappedBy = "owner")
     private List<Facility> facilities;
 }

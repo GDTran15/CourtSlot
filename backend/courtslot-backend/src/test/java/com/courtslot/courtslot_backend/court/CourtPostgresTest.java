@@ -131,8 +131,8 @@ class CourtPostgresTest {
                 .header("Authorization", "Bearer " + token(user(Role.OWNER)))
                 .contentType(MediaType.APPLICATION_JSON).content(request)).andExpect(status().isForbidden());
         // Even a CUSTOMER linked as facility owner must not pass the role guard.
-        owner.setRole(Role.CUSTOMER);
-        users.saveAndFlush(owner);
+        jdbc.update("update app_users set role = 'CUSTOMER' where id = ?", owner.getId());
+        owner = users.findById(owner.getId()).orElseThrow();
         mvc.perform(post("/api/v1/court/facility/{id}", facility.getId())
                 .header("Authorization", "Bearer " + token(owner))
                 .contentType(MediaType.APPLICATION_JSON).content(request)).andExpect(status().isForbidden());

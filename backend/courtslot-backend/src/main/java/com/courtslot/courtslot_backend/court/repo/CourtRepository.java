@@ -39,5 +39,11 @@ public interface CourtRepository extends JpaRepository<Court, UUID> {
 
     List<Court> findAllByStatusAndFacility_Id(CourtStatus status, UUID facilityId);
 
-
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+    select c from Court c
+    where c.id in :courtIds and c.facility.id = :facilityId
+    order by c.id
+""")
+    List<Court> findAllByFacilityIdAndCourtIds(@Param("courtIds") List<UUID> courtIds,@Param("facilityId") UUID facilityId);
 }

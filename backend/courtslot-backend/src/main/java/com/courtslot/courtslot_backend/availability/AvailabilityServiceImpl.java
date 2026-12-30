@@ -3,24 +3,18 @@ package com.courtslot.courtslot_backend.availability;
 import com.courtslot.courtslot_backend.availability.dto.response.AvailabilityResponse;
 import com.courtslot.courtslot_backend.availability.dto.response.CourtTimeAvailability;
 import com.courtslot.courtslot_backend.availability.dto.response.Slot;
-import com.courtslot.courtslot_backend.booking.model.Booking;
-import com.courtslot.courtslot_backend.booking.model.BookingItem;
-import com.courtslot.courtslot_backend.booking.model.BookingStatus;
-import com.courtslot.courtslot_backend.booking.repo.BookingItemRepository;
-import com.courtslot.courtslot_backend.booking.repo.BookingRepository;
 import com.courtslot.courtslot_backend.court.model.Court;
-import com.courtslot.courtslot_backend.court.model.CourtBlackout;
 import com.courtslot.courtslot_backend.court.model.CourtStatus;
-import com.courtslot.courtslot_backend.court.repo.CourtBlackoutRepository;
 import com.courtslot.courtslot_backend.court.repo.CourtRepository;
 import com.courtslot.courtslot_backend.exception.FacilityInactiveException;
 import com.courtslot.courtslot_backend.exception.InvalidScheduleTimeException;
 import com.courtslot.courtslot_backend.exception.ResourceNotFoundException;
-import com.courtslot.courtslot_backend.facility.FacilityStatus;
 import com.courtslot.courtslot_backend.facility.model.Facility;
 import com.courtslot.courtslot_backend.facility.model.FacilityHour;
 import com.courtslot.courtslot_backend.facility.repo.FacilityHoursRepository;
 import com.courtslot.courtslot_backend.facility.repo.FacilityRepository;
+import com.courtslot.courtslot_backend.schedule.CourtSchedule;
+import com.courtslot.courtslot_backend.schedule.CourtSchedule.TimeRange;
 import com.courtslot.courtslot_backend.schedule.FacilityTimeResolver;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -32,7 +26,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -46,8 +39,7 @@ public class AvailabilityServiceImpl implements AvailabilityService {
     private final FacilityRepository facilityRepository;
     private final FacilityHoursRepository facilityHoursRepository;
     private final CourtRepository courtRepository;
-    private final CourtBlackoutRepository courtBlackoutRepository;
-    private final BookingItemRepository bookingItemRepository;
+    private final CourtSchedule courtSchedule;
 
     @Override
     @Transactional(isolation = Isolation.REPEATABLE_READ, readOnly = true)
@@ -61,7 +53,7 @@ public class AvailabilityServiceImpl implements AvailabilityService {
                 CourtStatus.ACTIVE, facilityId);
 
         List<UUID> courtIds = courts.stream().map(Court::getId).toList();
-        Map<UUID, List<TimeRange>> blockedByCourt = loadBlockedTimes(courtIds, hours);
+        Map<UUID, List<TimeRange>> blockedByCourt = courtSchedule.loadBlockedTimes(courtIds, hours);
         List<CourtTimeAvailability> availability = new ArrayList<>();
         for (Court court : courts) {
             List<TimeRange> blocked = blockedByCourt.getOrDefault(court.getId(), List.of());
@@ -76,7 +68,7 @@ public class AvailabilityServiceImpl implements AvailabilityService {
     private Facility getActiveFacility(UUID facilityId) {
         Facility facility = facilityRepository.findById(facilityId)
                 .orElseThrow(() -> new ResourceNotFoundException("Facility is not existed"));
-        if (facility.getStatus() == FacilityStatus.INACTIVE) {
+        if (!facility.isActive()) {
             throw new FacilityInactiveException("Facility is inactive");
         }
         return facility;
@@ -98,28 +90,6 @@ public class AvailabilityServiceImpl implements AvailabilityService {
         return new TimeRange(opensAt, closesAt);
     }
 
-    private Map<UUID, List<TimeRange>> loadBlockedTimes(List<UUID> courtIds, TimeRange hours) {
-        if (courtIds.isEmpty()) {
-            return Map.of();
-        }
-
-        Map<UUID, List<TimeRange>> blocked = new HashMap<>();
-        List<CourtBlackout> blackouts = courtBlackoutRepository.findActiveBlackoutsByCourtIdsAndTimeRange(
-                courtIds, hours.start(), hours.end());
-        for (CourtBlackout blackout : blackouts) {
-            blocked.computeIfAbsent(blackout.getCourt().getId(), id -> new ArrayList<>())
-                    .add(new TimeRange(blackout.getStartsAt(), blackout.getEndsAt()));
-        }
-
-        List<BookingItem> bookingItems = bookingItemRepository.findBookingItemByStatusAndCourtIdsAndTimeRange(
-                courtIds, BookingStatus.CONFIRMED, hours.start(), hours.end());
-        for (BookingItem bookingItem : bookingItems) {
-            blocked.computeIfAbsent(bookingItem.getCourt().getId(), id -> new ArrayList<>())
-                    .add(new TimeRange(bookingItem.getStartsAt(), bookingItem.getEndsAt()));
-        }
-        return blocked;
-    }
-
     private List<Slot> buildSlots(TimeRange hours, List<TimeRange> blocked) {
         List<Slot> slots = new ArrayList<>();
         Instant start = hours.start();
@@ -132,11 +102,5 @@ public class AvailabilityServiceImpl implements AvailabilityService {
             end = start.plus(SLOT_DURATION);
         }
         return slots;
-    }
-
-    private record TimeRange(Instant start, Instant end) {
-        boolean overlaps(TimeRange other) {
-            return start.isBefore(other.end) && end.isAfter(other.start);
-        }
     }
 }

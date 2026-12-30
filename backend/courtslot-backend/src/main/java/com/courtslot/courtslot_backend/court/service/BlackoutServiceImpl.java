@@ -7,14 +7,12 @@ import com.courtslot.courtslot_backend.court.dto.request.BlackoutRequest;
 import com.courtslot.courtslot_backend.court.dto.response.BlackoutResponse;
 import com.courtslot.courtslot_backend.court.model.Court;
 import com.courtslot.courtslot_backend.court.model.CourtBlackout;
-import com.courtslot.courtslot_backend.court.model.CourtStatus;
 import com.courtslot.courtslot_backend.court.repo.CourtBlackoutRepository;
 import com.courtslot.courtslot_backend.court.repo.CourtRepository;
 import com.courtslot.courtslot_backend.exception.BlackoutConflictException;
 import com.courtslot.courtslot_backend.exception.FacilityInactiveException;
 import com.courtslot.courtslot_backend.exception.InactiveCourtBlackoutException;
 import com.courtslot.courtslot_backend.exception.ResourceNotFoundException;
-import com.courtslot.courtslot_backend.facility.FacilityStatus;
 import com.courtslot.courtslot_backend.facility.model.Facility;
 import com.courtslot.courtslot_backend.facility.repo.FacilityRepository;
 import com.courtslot.courtslot_backend.schedule.TimeValidator;
@@ -49,10 +47,10 @@ public class BlackoutServiceImpl implements BlackoutService {
     public UUID createBlackout(UUID courtId, UUID ownerId, BlackoutRequest request) {
         Court court = lockOwnedCourt(courtId, ownerId);
         Facility facility = court.getFacility();
-        if (facility.getStatus() != FacilityStatus.ACTIVE) {
+        if (!facility.isActive()) {
             throw new FacilityInactiveException("Facility is inactive");
         }
-        if (court.getStatus() != CourtStatus.ACTIVE) {
+        if (!court.isActive()) {
             throw new InactiveCourtBlackoutException("Court is inactive");
         }
 
@@ -88,7 +86,7 @@ public class BlackoutServiceImpl implements BlackoutService {
         lockOwnedCourt(courtId, ownerId);
         CourtBlackout blackout = courtBlackoutRepository.findByIdAndCourt_IdAndDeletedAtIsNull(blackoutId, courtId)
                 .orElseThrow(() -> new ResourceNotFoundException("Blackout not found"));
-        blackout.setDeletedAt(clock.instant());
+        blackout.softDelete(clock.instant());
         courtBlackoutRepository.flush();
     }
 
@@ -104,7 +102,7 @@ public class BlackoutServiceImpl implements BlackoutService {
     }
 
     private void verifyOwner(Facility facility, UUID ownerId) {
-        if (!facility.getOwner().getId().equals(ownerId)) {
+        if (!facility.isOwnedBy(ownerId)) {
             throw new AccessDeniedException("Only the facility owner can manage blackouts");
         }
     }

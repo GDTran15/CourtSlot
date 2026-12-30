@@ -1,7 +1,10 @@
 package com.courtslot.courtslot_backend.booking.service;
 
 import com.courtslot.courtslot_backend.booking.dto.request.BookingRequest;
+import com.courtslot.courtslot_backend.booking.dto.response.BookingResponse;
+
+import java.util.UUID;
 
 public interface BookingService {
-    void createBooking(BookingRequest request);
+    BookingResponse createBooking(BookingRequest request, UUID customerId, String key);
 }

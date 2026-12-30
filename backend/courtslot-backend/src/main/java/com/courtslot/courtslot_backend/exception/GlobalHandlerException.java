@@ -1,30 +1,80 @@
 package com.courtslot.courtslot_backend.exception;
 
+import com.courtslot.courtslot_backend.booking.controller.BookingController;
+import lombok.extern.slf4j.Slf4j;
+import org.hibernate.exception.ConstraintViolationException;
+import org.postgresql.util.PSQLException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
-import org.hibernate.exception.ConstraintViolationException;
-import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.HandlerMethod;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Locale;
 
+@Slf4j
 @RestControllerAdvice
 public class GlobalHandlerException {
+
+    @ExceptionHandler(MissingRequestHeaderException.class)
+    public ResponseEntity<ProblemDetail> handleMissingHeader(MissingRequestHeaderException ex)
+            throws MissingRequestHeaderException {
+        if ("Idempotency-Key".equalsIgnoreCase(ex.getHeaderName())) {
+            return handleInvalidBooking(new InvalidIdempotencyKeyException("The Idempotency-Key header is required."));
+        }
+        throw ex;
+    }
+
+    @ExceptionHandler({InvalidIdempotencyKeyException.class, BookingPriceLimitException.class})
+    public ResponseEntity<ProblemDetail> handleInvalidBooking(RuntimeException ex) {
+        return ResponseEntity.badRequest().body(ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage()));
+    }
+
+    @ExceptionHandler(IdempotencyConflictException.class)
+    public ResponseEntity<ProblemDetail> handleIdempotencyConflict(IdempotencyConflictException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage()));
+    }
+
+    @ExceptionHandler(RuntimeException.class)
+    public ResponseEntity<ProblemDetail> handleUnexpectedFailure(RuntimeException ex, HandlerMethod handler) {
+        // Preserve Spring's HTTP errors and other controllers' existing exception handling.
+        if (ex instanceof ErrorResponse || !BookingController.class.isAssignableFrom(handler.getBeanType())) {
+            throw ex;
+        }
+        return handleBookingCreationFailure(ex);
+    }
+
+    @ExceptionHandler(BookingCreationException.class)
+    public ResponseEntity<ProblemDetail> handleBookingCreationFailure(RuntimeException ex) {
+        log.error("Booking creation failed", ex);
+        return ResponseEntity.internalServerError().body(ProblemDetail.forStatusAndDetail(
+                HttpStatus.INTERNAL_SERVER_ERROR, "Unable to create booking"));
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ProblemDetail> handleUnreadableBody(HttpMessageNotReadableException ex) {
+        return ResponseEntity.badRequest().body(ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_REQUEST, "Missing or malformed request body"));
+    }
 
     @ExceptionHandler({InvalidScheduleTimeException.class, InactiveCourtBlackoutException.class})
     public ResponseEntity<ProblemDetail> handleInvalidSchedule(RuntimeException ex) {
         return ResponseEntity.badRequest().body(ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage()));
     }
 
-    @ExceptionHandler(BlackoutConflictException.class)
-    public ResponseEntity<ProblemDetail> handleBlackoutConflict(BlackoutConflictException ex) {
+    @ExceptionHandler({BlackoutConflictException.class, BookingConflictException.class})
+    public ResponseEntity<ProblemDetail> handleScheduleConflict(RuntimeException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage()));
     }
@@ -103,12 +153,27 @@ public class GlobalHandlerException {
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ProblemDetail> handleDatabaseFailure(DataIntegrityViolationException ex, HandlerMethod handler) {
+        try {
+            return handleDataIntegrityViolation(ex);
+        } catch (DataIntegrityViolationException unrecognized) {
+            return handleUnexpectedFailure(unrecognized, handler);
+        }
+    }
+
     public ResponseEntity<ProblemDetail> handleDataIntegrityViolation(DataIntegrityViolationException ex) {
         for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
-            if (cause instanceof ConstraintViolationException violation
-                    && "23P01".equals(violation.getSQLState())
-                    && "excl_court_blackouts_no_overlap".equalsIgnoreCase(violation.getConstraintName())) {
-                return handleBlackoutConflict(new BlackoutConflictException("Court blackout overlaps another blackout"));
+            // Hibernate can omit the constraint name for PostgreSQL exclusion violations.
+            if (cause instanceof PSQLException pg && "23P01".equals(pg.getSQLState())
+                    && pg.getServerErrorMessage() != null) {
+                String constraint = pg.getServerErrorMessage().getConstraint();
+                if ("excl_booking_items_no_overlap".equals(constraint)) {
+                    return handleScheduleConflict(new BookingConflictException(
+                            "A requested court was just booked. Choose another time."));
+                }
+                if ("excl_court_blackouts_no_overlap".equals(constraint)) {
+                    return handleScheduleConflict(new BlackoutConflictException("Court blackout overlaps another blackout"));
+                }
             }
             if (cause instanceof ConstraintViolationException violation
                     && "23505".equals(violation.getSQLState())) {

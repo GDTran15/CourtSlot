@@ -110,12 +110,12 @@ class FacilityPostgresTest extends SchedulingPostgresSupport {
 
     @Test
     void migrationsAndEntityValidationSucceedOnPostgres() {
-        assertEquals(9, jdbc.queryForObject(
+        assertEquals(11, jdbc.queryForObject(
                 "select count(*) from flyway_schema_history where success and version is not null", Integer.class));
         assertEquals(1, jdbc.queryForObject(
                 "select count(*) from pg_extension where extname = 'btree_gist'", Integer.class));
         assertEquals(1, jdbc.queryForObject(
-                "select count(*) from pg_constraint where conname = 'excl_bookings_no_overlap'", Integer.class));
+                "select count(*) from pg_constraint where conname = 'excl_booking_items_no_overlap'", Integer.class));
     }
 
     @Test
@@ -152,7 +152,7 @@ class FacilityPostgresTest extends SchedulingPostgresSupport {
 
     @Test
     void activationDoesNotApplyDeactivationGuard() throws Exception {
-        facility.setStatus(FacilityStatus.INACTIVE);
+        facility.deactivate();
         facilities.saveAndFlush(facility);
         booking(courtId, "CONFIRMED", 3600, 7200);
         assertEquals(204, changeStatus("ACTIVE").getResponse().getStatus());

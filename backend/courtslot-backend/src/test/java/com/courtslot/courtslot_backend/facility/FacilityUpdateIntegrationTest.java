@@ -152,7 +152,7 @@ class FacilityUpdateIntegrationTest {
 
     @Test
     void publicListExcludesInactiveFacilitiesAndExposesStatus() throws Exception {
-        facility.setStatus(FacilityStatus.INACTIVE);
+        facility.deactivate();
         facilities.saveAndFlush(facility);
         Facility active = facilities.saveAndFlush(Facility.builder().name(UUID.randomUUID().toString())
                 .address("4 Test St").area("Sydney").timezone("UTC").owner(owner).build());
@@ -177,8 +177,8 @@ class FacilityUpdateIntegrationTest {
     @Test
     void customerCannotChangeStatusEvenIfAssignedAsFacilityOwner() throws Exception {
         AppUser customer = user(Role.CUSTOMER);
-        facility.setOwner(customer);
-        facilities.saveAndFlush(facility);
+        facility = facilities.saveAndFlush(Facility.builder().name(UUID.randomUUID().toString())
+                .address("1 Test St").area("Sydney").timezone("Australia/Sydney").owner(customer).build());
 
         mvc.perform(patch("/api/v1/facility/{id}/status", facility.getId())
                         .header("Authorization", "Bearer " + token(customer))

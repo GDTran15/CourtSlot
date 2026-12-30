@@ -1,6 +1,5 @@
 package com.courtslot.courtslot_backend.court.model;
 
-import com.courtslot.courtslot_backend.booking.model.Booking;
 import com.courtslot.courtslot_backend.booking.model.BookingItem;
 import com.courtslot.courtslot_backend.facility.model.Facility;
 import jakarta.persistence.*;
@@ -10,14 +9,15 @@ import org.hibernate.annotations.UpdateTimestamp;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
 @Getter
-@Setter
 @Builder
-@NoArgsConstructor
-@AllArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
 @Entity
 @Table(
         name = "courts",
@@ -39,8 +39,9 @@ public class Court {
     private Facility facility;
 
 
+    @Builder.Default
     @OneToMany(mappedBy = "court")
-    private List<BookingItem> bookingItems;
+    private List<BookingItem> bookingItems = new ArrayList<>();
 
     @Column(nullable = false, length = 255)
     private String name;
@@ -72,4 +73,31 @@ public class Court {
     @UpdateTimestamp
     @Column(name = "updated_at")
     private Instant updatedAt;
+
+    public boolean isActive() {
+        return status == CourtStatus.ACTIVE;
+    }
+
+    public void activate() {
+        status = CourtStatus.ACTIVE;
+    }
+
+    public void deactivate() {
+        status = CourtStatus.INACTIVE;
+    }
+
+    public List<BookingItem> getBookingItems() {
+        return Collections.unmodifiableList(bookingItems);
+    }
+
+    public void updateDetails(String name, int number, SportType sportType, BigDecimal pricePerHour) {
+        if (name == null || name.isBlank() || number <= 0 || sportType == null
+                || pricePerHour == null || pricePerHour.signum() < 0) {
+            throw new IllegalArgumentException("Invalid court details");
+        }
+        this.name = name;
+        this.number = number;
+        this.sportType = sportType;
+        this.pricePerHour = pricePerHour;
+    }
 }

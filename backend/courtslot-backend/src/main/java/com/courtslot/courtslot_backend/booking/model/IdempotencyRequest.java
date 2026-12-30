@@ -9,13 +9,11 @@ import org.hibernate.annotations.SourceType;
 import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 
 @Getter
-@Setter
-@Builder
-@NoArgsConstructor
-@AllArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
 @Table(
         name = "idempotency_requests",
@@ -61,4 +59,19 @@ public class IdempotencyRequest {
             updatable = false
     )
     private Instant createdAt;
+
+    public IdempotencyRequest(AppUser user, String requestKey, String requestHash) {
+        this.user = Objects.requireNonNull(user);
+        this.requestKey = Objects.requireNonNull(requestKey);
+        this.requestHash = Objects.requireNonNull(requestHash);
+        this.status = IdempotencyStatus.PROCESSING;
+    }
+
+    public void complete(Booking booking) {
+        if (status != IdempotencyStatus.PROCESSING) {
+            throw new IllegalStateException("Request already completed");
+        }
+        this.booking = Objects.requireNonNull(booking);
+        status = IdempotencyStatus.COMPLETED;
+    }
 }

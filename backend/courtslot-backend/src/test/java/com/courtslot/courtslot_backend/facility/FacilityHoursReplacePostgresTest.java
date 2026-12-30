@@ -140,10 +140,15 @@ class FacilityHoursReplacePostgresTest {
     UUID booking(UUID court, String status, String start, String end) {
         UUID id = UUID.randomUUID();
         jdbc.update("""
-                insert into bookings (id, customer_id, court_id, starts_at, ends_at, status, total_price, created_at, cancelled_at)
-                values (?, ?, ?, ?, ?, cast(? as booking_status), 37.50, ?, ?)
-                """, id, customer.getId(), court, Timestamp.from(Instant.parse(start)), Timestamp.from(Instant.parse(end)),
-                status, Timestamp.from(NOW.minusSeconds(86400)), status.equals("CANCELLED") ? Timestamp.from(NOW) : null);
+                insert into bookings (id, customer_id, status, total_price, created_at, cancelled_at)
+                values (?, ?, cast(? as booking_status), 37.50, ?, ?)
+                """, id, customer.getId(), status, Timestamp.from(NOW.minusSeconds(86400)),
+                status.equals("CANCELLED") ? Timestamp.from(NOW) : null);
+        jdbc.update("""
+                insert into booking_items (booking_id, court_id, starts_at, ends_at, item_price, is_active)
+                values (?, ?, ?, ?, 37.50, ?)
+                """, id, court, Timestamp.from(Instant.parse(start)),
+                Timestamp.from(Instant.parse(end)), status.equals("CONFIRMED"));
         return id;
     }
 
@@ -198,7 +203,7 @@ class FacilityHoursReplacePostgresTest {
         Facility other = facility(user(Role.OWNER));
         hours(other.getId(), 1, "09:00", "17:00");
         var otherBefore = jdbc.queryForList("select * from facility_hours where facility_id = ?", other.getId());
-        facility.setStatus(FacilityStatus.INACTIVE);
+        facility.deactivate();
         facilities.saveAndFlush(facility);
         replace("[" + day(1, "08:00", "20:00") + "]").andExpect(status().isOk());
         mvc.perform(get("/api/v1/facility/{id}/hours", facility.getId())).andExpect(status().isNotFound());
@@ -306,7 +311,7 @@ class FacilityHoursReplacePostgresTest {
             "Australia/Sydney,2027-04-04T00:00:00Z,2027-04-04T01:00:00Z,10:00,12:00",
             "UTC,2026-12-28T06:00:00Z,2026-12-28T07:00:00Z,06:00,07:00"})
     void usesFacilityLocalDateAndExactInstants(String zone, String start, String end, String open, String close) throws Exception {
-        facility.setTimezone(zone);
+        facility.changeTimezone(zone);
         facilities.saveAndFlush(facility);
         int weekday = Instant.parse(start).atZone(ZoneId.of(zone)).getDayOfWeek().getValue();
         hours(weekday, open, close);
@@ -320,7 +325,7 @@ class FacilityHoursReplacePostgresTest {
             "2027-10-02T17:00:00Z,2027-10-02T18:00:00Z,02:30,06:00",
             "2027-10-02T14:00:00Z,2027-10-02T15:00:00Z,00:00,02:30"})
     void rejectsAmbiguousOrNonexistentBoundaries(String start, String end, String open, String close) throws Exception {
-        facility.setTimezone("Australia/Sydney");
+        facility.changeTimezone("Australia/Sydney");
         facilities.saveAndFlush(facility);
         hours(7, "00:00", "23:00");
         booking(courtId, "CONFIRMED", start, end);
@@ -331,7 +336,7 @@ class FacilityHoursReplacePostgresTest {
 
     @Test
     void repeatedInteriorHourUsesElapsedGridAndProtectsMultipleDatesOfWeekday() throws Exception {
-        facility.setTimezone("Australia/Sydney");
+        facility.changeTimezone("Australia/Sydney");
         facilities.saveAndFlush(facility);
         hours(7, "00:00", "06:00");
         // 02:00 DST -> 02:00 standard time: distinct instants despite identical local times.
@@ -345,7 +350,7 @@ class FacilityHoursReplacePostgresTest {
 
     @Test
     void ongoingBookingAcrossDstTransitionRemainsProtected() throws Exception {
-        facility.setTimezone("Australia/Sydney");
+        facility.changeTimezone("Australia/Sydney");
         facilities.saveAndFlush(facility);
         hours(7, "00:00", "06:00");
         testClock.set(Instant.parse("2027-04-03T16:00:00Z"));
@@ -461,7 +466,7 @@ class FacilityHoursReplacePostgresTest {
             assertNotNull(pending);
             assertEquals(false, pending.get(15, TimeUnit.SECONDS));
         } finally { SecurityContextHolder.clearContext(); }
-        assertEquals(0, jdbc.queryForObject("select count(*) from bookings where court_id = ?", Integer.class, courtId));
+        assertEquals(0, jdbc.queryForObject("select count(*) from booking_items where court_id = ?", Integer.class, courtId));
     }
 
     @Test

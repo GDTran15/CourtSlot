@@ -2,41 +2,102 @@ package com.courtslot.courtslot_backend.booking.service;
 
 import com.courtslot.courtslot_backend.booking.dto.request.BookingItemRequest;
 import com.courtslot.courtslot_backend.booking.dto.request.BookingRequest;
+import com.courtslot.courtslot_backend.booking.dto.response.BookingResponse;
 import com.courtslot.courtslot_backend.booking.model.Booking;
-import com.courtslot.courtslot_backend.booking.model.BookingItem;
+import com.courtslot.courtslot_backend.booking.model.IdempotencyRequest;
+import com.courtslot.courtslot_backend.booking.model.IdempotencyStatus;
+import com.courtslot.courtslot_backend.booking.repo.BookingRepository;
+import com.courtslot.courtslot_backend.booking.repo.IdempotencyRequestRepository;
 import com.courtslot.courtslot_backend.court.model.Court;
-import com.courtslot.courtslot_backend.court.model.CourtStatus;
-import com.courtslot.courtslot_backend.court.repo.CourtRepository;
-import com.courtslot.courtslot_backend.exception.CourtInactiveException;
-import com.courtslot.courtslot_backend.facility.model.Facility;
-import com.courtslot.courtslot_backend.facility.repo.FacilityRepository;
+import com.courtslot.courtslot_backend.exception.BookingCreationException;
+import com.courtslot.courtslot_backend.exception.BookingPriceLimitException;
+import com.courtslot.courtslot_backend.exception.IdempotencyConflictException;
+import com.courtslot.courtslot_backend.exception.InvalidIdempotencyKeyException;
+import com.courtslot.courtslot_backend.user.model.AppUser;
+import com.courtslot.courtslot_backend.user.model.Role;
+import com.courtslot.courtslot_backend.user.repository.AppUserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
 @Service
 @RequiredArgsConstructor
-public class BookingServiceImpl implements BookingService{
-
-
-    private final FacilityRepository facilityRepository;
-
-    private final CourtRepository courtRepository;
+public class BookingServiceImpl implements BookingService {
+    private final AppUserRepository userRepository;
+    private final IdempotencyRequestRepository requestRepository;
+    private final BookingValidator validator;
+    private final BookingRepository bookingRepository;
 
     @Override
     @Transactional
-    public void createBooking(BookingRequest request) {
-        //validating booking
-        for (BookingItemRequest bookingItemRequest: request.bookingItemRequestList()){
-            if (courtRepository.existsByIdAndStatus(bookingItemRequest.courtId(), CourtStatus.ACTIVE)){
-                throw new  CourtInactiveException("Court with id: " + bookingItemRequest.courtId() + " is inactive");
+    @PreAuthorize("hasRole('CUSTOMER') and authentication.principal.claims['user_id'] == #customerId.toString()")
+    public BookingResponse createBooking(BookingRequest request, UUID customerId, String key) {
+        if (key == null || key.isBlank()) {
+            throw new InvalidIdempotencyKeyException("Idempotency-Key must not be blank.");
+        }
+        if (key.length() > 255) {
+            throw new InvalidIdempotencyKeyException("Idempotency-Key must be 255 characters or fewer.");
+        }
+        AppUser customer = userRepository.findById(customerId)
+                .filter(user -> user.getRole() == Role.CUSTOMER)
+                .orElseThrow(() -> new AccessDeniedException("Customer account required"));
+        //hash request
+        String hash = fingerprint(request.bookingItemRequestList());
+        // PostgreSQL waits for a competing transaction on the same customer/key to finish.
+        boolean claimed = requestRepository.claim(customerId, key, hash) == 1;
+        IdempotencyRequest attempt = requestRepository.findByUser_IdAndRequestKey(customerId, key)
+                .orElseThrow(() -> new BookingCreationException("Idempotency record missing after claim"));
+        if (!claimed) {
+            if (!hash.equals(attempt.getRequestHash())) {
+                throw new IdempotencyConflictException(
+                        "This Idempotency-Key was used for different booking details. Use a new key for a new booking.");
             }
+            if (attempt.getStatus() != IdempotencyStatus.COMPLETED) {
+                throw new IdempotencyConflictException(
+                        "This booking is still being processed. Retry with the same Idempotency-Key.");
+            }
+            return BookingResponse.from(attempt.getBooking());
         }
 
-        //get facility open date
+        Map<UUID, Court> courts = validator.lockAndValidate(request);
+        Booking booking = new Booking(customer);
+        for (BookingItemRequest item : request.bookingItemRequestList()) {
+            Court court = courts.get(item.courtId());
+            long hours = Duration.between(item.startsAt(), item.endsAt()).toHours();
+            BigDecimal price = court.getPricePerHour().multiply(BigDecimal.valueOf(hours));
+            booking.addBookingItem(court, item.startsAt(), item.endsAt(), price);
+        }
+        if (booking.getTotalPrice().precision() > 12) {
+            throw new BookingPriceLimitException("The booking total exceeds the maximum of 9,999,999,999.99.");
+        }
+        bookingRepository.saveAndFlush(booking);
+        attempt.complete(booking);
+        return BookingResponse.from(booking);
+    }
 
-        //get
-
-
+    private static String fingerprint(List<BookingItemRequest> items) {
+        String canonical = items.stream()
+                .map(item -> item.courtId() + "|" + item.startsAt() + "|" + item.endsAt())
+                .sorted()
+                .collect(Collectors.joining("\n"));
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(canonical.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest);
+        } catch (NoSuchAlgorithmException ex) {
+            throw new BookingCreationException("Could not fingerprint booking request", ex);
+        }
     }
 }

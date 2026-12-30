@@ -8,7 +8,7 @@ import jakarta.validation.ValidatorContext;
 public class TimeRangeValidator implements ConstraintValidator<ValidTimeRange, BookingItemRequest> {
     @Override
     public boolean isValid(BookingItemRequest value, ConstraintValidatorContext context) {
-        if (value == null){
+        if (value == null || value.startsAt() == null || value.endsAt() == null){
             return true;
         }
 

@@ -96,8 +96,7 @@ public class AuthServiceImp implements AuthService {
         RefreshToken storedToken = refreshTokenRepository.findByTokenHash(tokenHashing(refreshToken))
                 .orElseThrow(() -> new BadCredentialsException("Invalid refresh token"));
 
-        if (storedToken.getRevokedAt() != null
-                || !storedToken.getExpiresAt().isAfter(Instant.now())) {
+        if (!storedToken.isValidAt(Instant.now())) {
             throw new BadCredentialsException("Invalid refresh token");
         }
 

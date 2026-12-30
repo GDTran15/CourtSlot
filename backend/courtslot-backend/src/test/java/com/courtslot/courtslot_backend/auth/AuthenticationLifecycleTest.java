@@ -9,6 +9,7 @@ import io.jsonwebtoken.Jwts;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
@@ -37,6 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AuthenticationLifecycleTest {
     private static final String PASSWORD = "court-secret";
     @Autowired MockMvc mvc;
+    @Autowired JdbcTemplate jdbc;
     @Autowired AppUserRepository users;
     @Autowired RefreshTokenRepository refreshTokens;
     @Autowired TokenService tokens;
@@ -89,8 +91,9 @@ class AuthenticationLifecycleTest {
     void expiredRefreshTokenIsRejectedAndCanStillBeLoggedOut() throws Exception {
         Cookie cookie = login(register(), PASSWORD).getResponse().getCookie("refresh-token");
         var stored = refreshTokens.findByTokenHash(hash(cookie.getValue())).orElseThrow();
-        stored.setExpiresAt(Instant.now().minusSeconds(1));
-        refreshTokens.saveAndFlush(stored);
+        Instant now = Instant.now();
+        jdbc.update("update refresh_tokens set created_at = ?, expires_at = ? where id = ?",
+                now.minusSeconds(60), now.minusSeconds(1), stored.getId());
         mvc.perform(post("/api/v1/auth/refresh").cookie(cookie))
                 .andExpect(status().isUnauthorized());
         assertLogout(cookie);
@@ -147,8 +150,7 @@ class AuthenticationLifecycleTest {
                         .contentType(MediaType.APPLICATION_JSON).content(facility))
                 .andExpect(status().isForbidden());
         var owner = users.findByEmail(email).orElseThrow();
-        owner.setRole(Role.OWNER);
-        users.saveAndFlush(owner);
+        jdbc.update("update app_users set role = 'OWNER' where id = ?", owner.getId());
         String ownerAccess = accessToken(login(email, PASSWORD));
         mvc.perform(post("/api/v1/facility").header("Authorization", "Bearer " + ownerAccess)
                         .contentType(MediaType.APPLICATION_JSON).content(facility))

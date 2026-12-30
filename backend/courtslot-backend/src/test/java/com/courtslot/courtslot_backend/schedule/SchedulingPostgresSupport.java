@@ -21,7 +21,6 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Container;
@@ -105,11 +104,15 @@ public abstract class SchedulingPostgresSupport {
     protected UUID booking(UUID court, String status, long startsInSeconds, long endsInSeconds) {
         UUID id = UUID.randomUUID();
         jdbc.update("""
-                insert into bookings (id, customer_id, court_id, starts_at, ends_at, status, total_price, created_at, cancelled_at)
-                values (?, ?, ?, ?, ?, cast(? as booking_status), 20, ?, ?)
-                """, id, customer.getId(), court, Timestamp.from(NOW.plusSeconds(startsInSeconds)),
-                Timestamp.from(NOW.plusSeconds(endsInSeconds)), status, Timestamp.from(NOW.minusSeconds(86400)),
+                insert into bookings (id, customer_id, status, total_price, created_at, cancelled_at)
+                values (?, ?, cast(? as booking_status), 20, ?, ?)
+                """, id, customer.getId(), status, Timestamp.from(NOW.minusSeconds(86400)),
                 status.equals("CANCELLED") ? Timestamp.from(NOW) : null);
+        jdbc.update("""
+                insert into booking_items (booking_id, court_id, starts_at, ends_at, item_price, is_active)
+                values (?, ?, ?, ?, 20, ?)
+                """, id, court, Timestamp.from(NOW.plusSeconds(startsInSeconds)),
+                Timestamp.from(NOW.plusSeconds(endsInSeconds)), status.equals("CONFIRMED"));
         return id;
     }
 
@@ -118,7 +121,7 @@ public abstract class SchedulingPostgresSupport {
                 court, Timestamp.from(NOW.plusSeconds(start)), Timestamp.from(NOW.plusSeconds(end)));
     }
 
-    protected MvcResult whileFacilityLocked(Callable<MvcResult> request, Runnable beforeCommit) throws Exception {
+    protected <T> T whileFacilityLocked(Callable<T> request, Runnable beforeCommit) throws Exception {
         try (var executor = Executors.newSingleThreadExecutor()) {
             var pending = new TransactionTemplate(transactionManager).execute(transaction -> {
                 facilities.findByIdForUpdate(facility.getId()).orElseThrow();

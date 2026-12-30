@@ -31,12 +31,7 @@ public class FacilityHoursRules {
             if (day == null || !validator.validate(day).isEmpty()) {
                 throw new InvalidFacilityHoursException("Each entry requires a weekday from 1 to 7 and both local times");
             }
-            if (!day.opensAt().isBefore(day.closesAt())) {
-                throw new InvalidFacilityHoursException("Opening time must be before closing time on the same day");
-            }
-            if (day.opensAt().getNano() % 1000 != 0 || day.closesAt().getNano() % 1000 != 0) {
-                throw new InvalidFacilityHoursException("Times must not exceed microsecond precision");
-            }
+            FacilityHour.validateHours(day.opensAt(), day.closesAt());
             if (week.putIfAbsent(day.dayOfWeek(), day) != null) {
                 throw new InvalidFacilityHoursException("Duplicate weekday");
             }

@@ -1,10 +1,13 @@
 package com.courtslot.courtslot_backend.security;
 
 
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.Customizer;
@@ -18,8 +21,10 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
+import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.web.servlet.HandlerExceptionResolver;
 
 @Configuration
 @EnableWebSecurity
@@ -29,15 +34,28 @@ public class SecurityConfig {
 
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, JwtAuthenticationConverter jwtAuthenticationConverter) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, JwtAuthenticationConverter jwtAuthenticationConverter,
+            @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver) throws Exception {
+      var booking = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/booking");
+      var bearer = new BearerTokenAuthenticationEntryPoint();
+      // Authentication errors occur before MVC. Preserve the bearer challenge and let advice render the body.
+      AuthenticationEntryPoint entryPoint = (request, response, failure) -> {
+          bearer.commence(request, response, failure);
+          if (booking.matches(request)) {
+              resolver.resolveException(request, response, null, new BadCredentialsException("Customer authentication required"));
+          }
+      };
       http.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
               .csrf(AbstractHttpConfigurer::disable)
-              .exceptionHandling(exceptions -> exceptions.defaultAuthenticationEntryPointFor(
-                      new BearerTokenAuthenticationEntryPoint(),
-                      PathPatternRequestMatcher.withDefaults().matcher("/api/**")))
+              .exceptionHandling(exceptions -> exceptions
+                      .defaultAuthenticationEntryPointFor(entryPoint, PathPatternRequestMatcher.withDefaults().matcher("/api/**"))
+                      .defaultAccessDeniedHandlerFor((request, response, failure) ->
+                              resolver.resolveException(request, response, null,
+                                      new AccessDeniedException("Customer account required")), booking))
                 .authorizeHttpRequests(auth ->
                         auth.requestMatchers("/api/v1/auth/me").authenticated()
                             .requestMatchers("/api/v1/auth/**").permitAll()
+                                .requestMatchers(booking).hasRole("CUSTOMER")
                                 .requestMatchers(HttpMethod.GET,"/api/v1/court/facility/{facilityId}").permitAll()
                                 .requestMatchers(HttpMethod.GET,"/api/v1/court/{id}").permitAll()
                                 .requestMatchers(HttpMethod.POST,"/api/v1/court/facility/{facilityId}").hasRole("OWNER")
@@ -55,7 +73,7 @@ public class SecurityConfig {
                                 .requestMatchers("/api/v1/facility/**").authenticated()
                         .anyRequest().permitAll())
                 .oauth2Login(Customizer.withDefaults())
-              .oauth2ResourceServer(resource -> resource.jwt(
+              .oauth2ResourceServer(resource -> resource.authenticationEntryPoint(entryPoint).jwt(
                       jwtConfigurer -> jwtConfigurer.jwtAuthenticationConverter(jwtAuthenticationConverter)
               ));
 

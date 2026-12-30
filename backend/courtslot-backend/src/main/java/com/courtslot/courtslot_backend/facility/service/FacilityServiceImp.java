@@ -63,8 +63,7 @@ public class FacilityServiceImp implements FacilityService{
             throw new ResourceAlreadyExistedException(request.name() + " facility name has existed at address " + request.address());
         }
 
-        Facility facility = facilityMapper.toFacility(request);
-        facility.setOwner(appUserRepository.getReferenceById(ownerId));
+        Facility facility = facilityMapper.toFacility(request, appUserRepository.getReferenceById(ownerId));
         facilityRepository.save(facility);
         return facility.getId();
     }
@@ -91,18 +90,16 @@ public class FacilityServiceImp implements FacilityService{
     public FacilityResponse updateFacility(UUID id, FacilityRequest request, UUID ownerId) {
         Facility facility = facilityRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Facility not found"));
-        if (!facility.getOwner().getId().equals(ownerId)) {
+        if (!facility.isOwnedBy(ownerId)) {
             throw new AccessDeniedException("Only the facility owner can update this facility");
         }
-        if (StringUtils.hasText(request.name())) facility.setName(request.name());
-        if (StringUtils.hasText(request.address())) facility.setAddress(request.address());
-        if (StringUtils.hasText(request.area())) facility.setArea(request.area());
+        facility.updateDetails(request.name(), request.address(), request.area());
         if (StringUtils.hasText(request.timezone()) && !request.timezone().equals(facility.getTimezone())) {
             if (bookingItemRepository.existsByCourt_Facility_Id(id) || blackoutRepository.existsByCourt_Facility_Id(id)) {
                 throw new FacilityTimezoneChangeNotAllowedException(
                         "Facility timezone cannot change after booking or blackout history exists");
             }
-            facility.setTimezone(request.timezone());
+            facility.changeTimezone(request.timezone());
         }
         facilityRepository.flush();
         return facilityMapper.toFacilityResponse(facility, ownerId);
@@ -114,7 +111,7 @@ public class FacilityServiceImp implements FacilityService{
         Facility facility = facilityRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Facility not found"));
 
-        if (facility.getStatus() == FacilityStatus.INACTIVE){
+        if (!facility.isActive()){
             throw new FacilityInactiveException(facility.getName() + " facility in active");
         }
 
@@ -128,7 +125,7 @@ public class FacilityServiceImp implements FacilityService{
         Facility facility = facilityRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Facility not found"));
 
-        if (!facility.getOwner().getId().equals(ownerId)) {
+        if (!facility.isOwnedBy(ownerId)) {
             throw new AccessDeniedException("Only the facility owner can change this facility's status");
         }
 
@@ -137,7 +134,10 @@ public class FacilityServiceImp implements FacilityService{
             throw new FacilityUnableToInactiveException("There are currently CONFIRMED bookings");
         }
 
-        facility.setStatus(request.status());
+        switch (request.status()) {
+            case ACTIVE -> facility.activate();
+            case INACTIVE -> facility.deactivate();
+        }
     }
 
     @Override
@@ -145,7 +145,7 @@ public class FacilityServiceImp implements FacilityService{
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public List<FacilityHoursResponse> getFacilityHours(UUID id) {
         facilityRepository.findById(id)
-                .filter(facility -> facility.getStatus() == FacilityStatus.ACTIVE)
+                .filter(Facility::isActive)
                 .orElseThrow(() -> new ResourceNotFoundException("Facility not found"));
 
         return hoursResponse(hoursByDay(id));
@@ -159,7 +159,7 @@ public class FacilityServiceImp implements FacilityService{
         //lock facility
         Facility facility = facilityRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Facility not found"));
-        if (!facility.getOwner().getId().equals(ownerId)) {
+        if (!facility.isOwnedBy(ownerId)) {
             throw new AccessDeniedException("Only the facility owner can replace its opening hours");
         }
 
@@ -186,13 +186,11 @@ public class FacilityServiceImp implements FacilityService{
         for (FacilityHoursRequest day : proposed.values()) {
             FacilityHour hours = existing.get(day.dayOfWeek());
             if (hours == null) {
-                hours = FacilityHour.builder().facility(facility).dayOfWeek(day.dayOfWeek())
-                        .opensAt(day.opensAt()).closesAt(day.closesAt()).build();
+                hours = new FacilityHour(facility, day.dayOfWeek(), day.opensAt(), day.closesAt());
                 facilityHoursRepository.save(hours);
                 existing.put(day.dayOfWeek(), hours);
             } else {
-                if (!hours.getOpensAt().equals(day.opensAt())) hours.setOpensAt(day.opensAt());
-                if (!hours.getClosesAt().equals(day.closesAt())) hours.setClosesAt(day.closesAt());
+                hours.changeHours(day.opensAt(), day.closesAt());
             }
         }
         facilityHoursRepository.flush();

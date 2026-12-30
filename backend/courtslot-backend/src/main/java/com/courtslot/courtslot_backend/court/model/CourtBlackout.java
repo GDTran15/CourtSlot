@@ -5,15 +5,15 @@ import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 
 @Entity
 @Table(name = "court_blackouts")
 @Getter
-@Setter
 @Builder
-@NoArgsConstructor
-@AllArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class CourtBlackout {
 
     @Id
@@ -39,4 +39,11 @@ public class CourtBlackout {
     @CreationTimestamp
     @Column(name = "created_at", updatable = false, nullable = false)
     private Instant createdAt;
+
+    public void softDelete(Instant at) {
+        if (deletedAt != null) {
+            throw new IllegalStateException("Blackout already deleted");
+        }
+        deletedAt = Objects.requireNonNull(at);
+    }
 }

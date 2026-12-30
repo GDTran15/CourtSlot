@@ -73,7 +73,7 @@ class RefreshTokenTest {
     void sameRefreshTokenCanBeReusedAndUsesCurrentUserRole() {
         storedToken(Instant.now().plusSeconds(3600), null);
         for (Role role : List.of(Role.CUSTOMER, Role.OWNER)) {
-            user.setRole(role);
+            ReflectionTestUtils.setField(user, "role", role);
             var result = service.refresh(refreshToken, new MockHttpServletResponse());
             var claims = Jwts.parser().verifyWith(tokens.getKey(ACCESS_KEY)).build()
                     .parseSignedClaims(result.token()).getPayload();

@@ -113,11 +113,15 @@ class CourtStatusPostgresTest {
     UUID booking(UUID court, String status, long startsInSeconds, long endsInSeconds) {
         UUID id = UUID.randomUUID();
         jdbc.update("""
-                insert into bookings (id, customer_id, court_id, starts_at, ends_at, status, total_price, created_at, cancelled_at)
-                values (?, ?, ?, ?, ?, cast(? as booking_status), 20, ?, ?)
-                """, id, customer.getId(), court, Timestamp.from(NOW.plusSeconds(startsInSeconds)),
-                Timestamp.from(NOW.plusSeconds(endsInSeconds)), status, Timestamp.from(NOW.minusSeconds(86400)),
+                insert into bookings (id, customer_id, status, total_price, created_at, cancelled_at)
+                values (?, ?, cast(? as booking_status), 20, ?, ?)
+                """, id, customer.getId(), status, Timestamp.from(NOW.minusSeconds(86400)),
                 status.equals("CANCELLED") ? Timestamp.from(NOW) : null);
+        jdbc.update("""
+                insert into booking_items (booking_id, court_id, starts_at, ends_at, item_price, is_active)
+                values (?, ?, ?, ?, 20, ?)
+                """, id, court, Timestamp.from(NOW.plusSeconds(startsInSeconds)),
+                Timestamp.from(NOW.plusSeconds(endsInSeconds)), status.equals("CONFIRMED"));
         return id;
     }
 
@@ -204,8 +208,8 @@ class CourtStatusPostgresTest {
                     .andExpect(status().isForbidden());
         }
         // Even a customer who is stored as this facility's owner must fail the role check.
-        owner.setRole(Role.CUSTOMER);
-        users.saveAndFlush(owner);
+        jdbc.update("update app_users set role = 'CUSTOMER' where id = ?", owner.getId());
+        owner = users.findById(owner.getId()).orElseThrow();
         mvc.perform(patch(endpoint).header("Authorization", "Bearer " + tokens.generateAccessToken(new CustomUserDetails(owner)))
                 .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"INACTIVE\"}"))
                 .andExpect(status().isForbidden());

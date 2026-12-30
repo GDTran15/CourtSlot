@@ -127,9 +127,10 @@ class CourtUpdatePostgresTest {
     void ownerUpdatesAllFieldsKeepsNumberAndPreservesBookingSnapshot() throws Exception {
         UUID id = court(1);
         UUID booking = UUID.randomUUID();
-        jdbc.update("insert into bookings (id, customer_id, court_id, starts_at, ends_at, status, total_price) "
-                + "values (?, ?, ?, now() + interval '2 days', now() + interval '2 days 1 hour', 'CONFIRMED', 20)",
-                booking, user(Role.CUSTOMER).getId(), id);
+        jdbc.update("insert into bookings (id, customer_id, status, total_price) values (?, ?, 'CONFIRMED', 20)",
+                booking, user(Role.CUSTOMER).getId());
+        jdbc.update("insert into booking_items (booking_id, court_id, starts_at, ends_at, item_price) "
+                + "values (?, ?, now() + interval '2 days', now() + interval '2 days 1 hour', 20)", booking, id);
         update(id, token, body(1, "0").replace("Court", "Updated").replace("BADMINTON", "PICKLEBALL"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Updated"))
                 .andExpect(jsonPath("$.price").value(0));
@@ -191,9 +192,7 @@ class CourtUpdatePostgresTest {
         court(2);
         // Bypass the service precheck to verify the real database fallback and transaction rollback.
         var changed = courts.findById(id).orElseThrow();
-        changed.setName("Must roll back");
-        changed.setNumber(2);
-        changed.setPricePerHour(BigDecimal.ZERO);
+        changed.updateDetails("Must roll back", 2, changed.getSportType(), BigDecimal.ZERO);
         var failure = assertThrows(DataIntegrityViolationException.class, () -> courts.saveAndFlush(changed));
         assertEquals(409, handler.handleDataIntegrityViolation(failure).getStatusCode().value());
         var saved = courts.findById(id).orElseThrow();

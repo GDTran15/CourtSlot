@@ -15,7 +15,6 @@ import com.courtslot.courtslot_backend.exception.CourtDeactivationNotAllowedExce
 import com.courtslot.courtslot_backend.exception.FacilityInactiveException;
 import com.courtslot.courtslot_backend.exception.ResourceAlreadyExistedException;
 import com.courtslot.courtslot_backend.exception.ResourceNotFoundException;
-import com.courtslot.courtslot_backend.facility.FacilityStatus;
 import com.courtslot.courtslot_backend.facility.model.Facility;
 import com.courtslot.courtslot_backend.facility.repo.FacilityRepository;
 import lombok.RequiredArgsConstructor;
@@ -54,7 +53,7 @@ public class CourtServiceImpl implements CourtService{
                 .orElseThrow(() -> new ResourceNotFoundException("Court not found"));
         Facility facility = facilityRepository.findByIdForUpdate(facilityId)
                                               .orElseThrow(() -> new ResourceNotFoundException("Facility not found"));
-        if (!facility.getOwner().getId().equals(ownerId)) {
+        if (!facility.isOwnedBy(ownerId)) {
             throw new AccessDeniedException("Only the owner of this court can update it");
         }
         Court court = courtRepository.findByIdForUpdate(id)
@@ -65,10 +64,7 @@ public class CourtServiceImpl implements CourtService{
         if (courtRepository.existsByNumberAndFacility_IdAndIdNot(request.number(), facilityId, id)) {
             throw new ResourceAlreadyExistedException("A court with this number already exists in the facility");
         }
-        court.setName(request.name());
-        court.setNumber(request.number());
-        court.setSportType(request.sportType());
-        court.setPricePerHour(request.pricePerHour());
+        court.updateDetails(request.name(), request.number(), request.sportType(), request.pricePerHour());
         courtRepository.flush();
         return courtMapper.toResponse(court);
     }
@@ -79,7 +75,7 @@ public class CourtServiceImpl implements CourtService{
     public List<OwnerCourtResponse> findOwnerCourts(UUID facilityId, UUID ownerId) {
         Facility facility = facilityRepository.findById(facilityId)
                 .orElseThrow(() -> new ResourceNotFoundException("Facility not found"));
-        if (!facility.getOwner().getId().equals(ownerId)) {
+        if (!facility.isOwnedBy(ownerId)) {
             throw new AccessDeniedException("Only the owner can manage these courts");
         }
         return courtRepository.findAllByFacility_IdOrderByNumberAsc(facilityId).stream()
@@ -96,7 +92,7 @@ public class CourtServiceImpl implements CourtService{
                 .orElseThrow(() -> new ResourceNotFoundException("Court " + id + " not found"));
         Facility facility = facilityRepository.findByIdForUpdate(facilityId)
                 .orElseThrow(() -> new ResourceNotFoundException("Facility not found"));
-        if (!facility.getOwner().getId().equals(ownerId)) {
+        if (!facility.isOwnedBy(ownerId)) {
             throw new AccessDeniedException("Only the owner of this court can change its status");
         }
         Court court = courtRepository.findByIdForUpdate(id)
@@ -111,7 +107,10 @@ public class CourtServiceImpl implements CourtService{
                     "Cannot deactivate a court with confirmed bookings that have not ended");
         }
         if (court.getStatus() != request.status()) {
-            court.setStatus(request.status());
+            switch (request.status()) {
+                case ACTIVE -> court.activate();
+                case INACTIVE -> court.deactivate();
+            }
             courtRepository.flush();
         }
         return courtMapper.toResponse(court);
@@ -124,15 +123,14 @@ public class CourtServiceImpl implements CourtService{
     public UUID createCourt(CourtRequest courtRequest, UUID ownerId, UUID facilityId) {
         var facility = facilityRepository.findByIdForUpdate(facilityId)
                 .orElseThrow(() -> new ResourceNotFoundException("Facility not found"));
-        if (!facility.getOwner().getId().equals(ownerId)) {
+        if (!facility.isOwnedBy(ownerId)) {
             throw new AccessDeniedException("Only owner of the facility can create court for it");
         }
         if (courtRepository.existsByNumberAndFacility_Id(courtRequest.number(),facilityId)){
             throw new ResourceAlreadyExistedException("Facility already had court number " + courtRequest.number());
         }
 
-        Court court = courtMapper.toCourt(courtRequest);
-        court.setFacility(facility);
+        Court court = courtMapper.toCourt(courtRequest, facility);
         courtRepository.save(court);
         return court.getId();
     }
@@ -142,7 +140,7 @@ public class CourtServiceImpl implements CourtService{
     public List<CourtResponse> findFacilityCourts(UUID facilityId) {
         var facility = facilityRepository.findById(facilityId)
                 .orElseThrow(() -> new ResourceNotFoundException("Facility not found"));
-        if (facility.getStatus() != FacilityStatus.ACTIVE){
+        if (!facility.isActive()){
             throw new FacilityInactiveException("Facility is currently inactive");
         }
 
@@ -155,7 +153,7 @@ public class CourtServiceImpl implements CourtService{
     public CourtResponse findCourt(UUID id) {
         var court = courtRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Court not found"));
-        if (court.getStatus() != CourtStatus.ACTIVE || court.getFacility().getStatus() != FacilityStatus.ACTIVE) {
+        if (!court.isActive() || !court.getFacility().isActive()) {
             throw new CourtInactiveException("Court in active");
         }
         return courtMapper.toResponse(court);
