@@ -2,6 +2,7 @@ package com.courtslot.courtslot_backend.booking.service;
 
 import com.courtslot.courtslot_backend.booking.dto.request.BookingItemRequest;
 import com.courtslot.courtslot_backend.booking.dto.request.BookingRequest;
+import com.courtslot.courtslot_backend.booking.dto.response.BookingDetailsResponse;
 import com.courtslot.courtslot_backend.booking.dto.response.BookingResponse;
 import com.courtslot.courtslot_backend.booking.model.*;
 import com.courtslot.courtslot_backend.booking.repo.BookingRepository;
@@ -126,6 +127,14 @@ public class BookingServiceImpl implements BookingService {
             throw new BookingConflictException("Cancel at least one hour before the first court start.");
         }
         booking.cancel(now);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public BookingDetailsResponse getBookingDetails(UUID customerId, UUID bookingId) {
+        return bookingRepository.findDetailsByIdAndCustomer_Id(bookingId, customerId)
+                .map(BookingDetailsResponse::from)
+                .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
     }
 
     @Override

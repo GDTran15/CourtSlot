@@ -39,6 +39,7 @@ public class SecurityConfig {
             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver) throws Exception {
       var paths = PathPatternRequestMatcher.withDefaults();
       var booking = new OrRequestMatcher(
+              paths.matcher(HttpMethod.GET, "/api/v1/booking/{id}"),
               paths.matcher(HttpMethod.POST, "/api/v1/booking"),
               paths.matcher(HttpMethod.PATCH, "/api/v1/booking/{id}/cancel"));
       var bearer = new BearerTokenAuthenticationEntryPoint();

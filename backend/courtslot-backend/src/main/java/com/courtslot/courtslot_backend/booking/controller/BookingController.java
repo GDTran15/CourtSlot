@@ -1,6 +1,7 @@
 package com.courtslot.courtslot_backend.booking.controller;
 
 import com.courtslot.courtslot_backend.booking.dto.request.BookingRequest;
+import com.courtslot.courtslot_backend.booking.dto.response.BookingDetailsResponse;
 import com.courtslot.courtslot_backend.booking.dto.response.BookingResponse;
 import com.courtslot.courtslot_backend.booking.service.BookingService;
 import jakarta.validation.Valid;
@@ -53,6 +54,10 @@ public class BookingController {
         bookingService.cancelBooking(customerId(jwt), id);
     }
 
+    @GetMapping("/{id}")
+    public ResponseEntity<BookingDetailsResponse> getBookingDetails(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+        return ResponseEntity.ok(bookingService.getBookingDetails(customerId(jwt), id));
+    }
 
     @GetMapping()
     public PagedModel<BookingResponse> getHistoryBooking(@PageableDefault(size = 20, page = 0, sort = {"createdAt"} , direction = Sort.Direction.DESC)

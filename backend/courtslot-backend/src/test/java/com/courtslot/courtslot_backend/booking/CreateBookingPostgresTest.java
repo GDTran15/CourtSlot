@@ -21,6 +21,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
@@ -221,6 +222,61 @@ class CreateBookingPostgresTest extends SchedulingPostgresSupport {
             assertEquals(1, count("idempotency_requests"));
             return results;
         }
+    }
+
+    private MockHttpServletResponse details(String jwt, UUID id) throws Exception {
+        var request = get("/api/v1/booking/{id}", id);
+        if (jwt != null) request.header("Authorization", "Bearer " + jwt);
+        return mvc.perform(request).andReturn().getResponse();
+    }
+
+    @Test
+    void detailsRequireOwningCustomer() throws Exception {
+        UUID id = booking(courtId, "CONFIRMED", 7200, 10800);
+        String other = tokens.generateAccessToken(new CustomUserDetails(user(Role.CUSTOMER)));
+        assertProblem(details(null, id), 401, "Customer authentication required");
+        assertProblem(details("invalid", id), 401, "Customer authentication required");
+        assertProblem(details(token, id), 403, "Customer account required");
+        assertProblem(details(other, id), 404, "Booking not found");
+        assertProblem(details(access, UUID.randomUUID()), 404, "Booking not found");
+    }
+
+    @Test
+    void detailsKeepOrderedIntervalsAndSnapshotsAfterCancellation() throws Exception {
+        UUID second = court(facility.getId(), 2);
+        var created = submit(access, "details", item(courtId, 4, 5), item(second, 1, 3));
+        assertEquals(201, created.getStatus());
+        UUID id = UUID.fromString(json.readTree(created.getContentAsString()).get("bookingId").asString());
+        jdbc.update("update courts set price_per_hour = 99 where id = ?", second);
+
+        var response = details(access, id);
+        assertEquals(200, response.getStatus());
+        var body = json.readTree(response.getContentAsString());
+        assertEquals(id.toString(), body.get("bookingId").asString());
+        assertEquals("CONFIRMED", body.get("status").asString());
+        assertEquals(NOW.toString(), body.get("createdAt").asString());
+        assertTrue(body.get("cancelledAt").isNull());
+        assertEquals(facility.getId().toString(), body.get("facilityId").asString());
+        assertEquals(facility.getName(), body.get("facilityName").asString());
+        assertEquals("Australia/Sydney", body.get("timezone").asString());
+        assertEquals(60, body.get("totalPrice").asInt());
+        var items = body.get("items");
+        assertEquals(2, items.size());
+        assertEquals(second.toString(), items.get(0).get("courtId").asString());
+        assertEquals("Court 2", items.get(0).get("courtName").asString());
+        assertEquals(NOW.plusSeconds(3600).toString(), items.get(0).get("startsAt").asString());
+        assertEquals(NOW.plusSeconds(10800).toString(), items.get(0).get("endsAt").asString());
+        assertEquals(40, items.get(0).get("itemPrice").asInt());
+        assertEquals(courtId.toString(), items.get(1).get("courtId").asString());
+
+        assertEquals(204, cancel(access, id).getStatus());
+        var cancelled = details(access, id);
+        assertEquals(200, cancelled.getStatus());
+        var history = json.readTree(cancelled.getContentAsString());
+        assertEquals("CANCELLED", history.get("status").asString());
+        assertEquals(NOW.toString(), history.get("cancelledAt").asString());
+        assertEquals(body.get("totalPrice"), history.get("totalPrice"));
+        assertEquals(items, history.get("items"));
     }
 
     private MockHttpServletResponse cancel(String jwt, UUID id) throws Exception {
